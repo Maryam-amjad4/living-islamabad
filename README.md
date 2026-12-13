@@ -1,4 +1,24 @@
-# Living Boston
+# Living Islamabad
+
+An experimental 3D map of central Islamabad, Pakistan, built on [Philip Anderson's Living Boston](https://github.com/RealMithrandir/living-boston). This fork is in feasibility testing. The Boston demo and screenshots below show the upstream project.
+
+[Project plan](docs/ISLAMABAD.md) · [Cloud builds](https://github.com/Maryam-amjad4/living-islamabad/actions/workflows/islamabad.yml) · [Feed checks](https://github.com/Maryam-amjad4/living-islamabad/actions/workflows/islamabad-feeds.yml) · [Contributor guide](AGENTS.md)
+
+## Pilot area
+
+The first pass covers roughly 10 × 10 km around central Islamabad. It uses Pakistan time, metric units and publicly accessible geographical inputs. Open [the first successful map build](https://github.com/Maryam-amjad4/living-islamabad/actions/runs/49124905087) for the underlying logs. It processed 87,453 Overture building records and 12,611 road features. The generated terrain grid ranged from 485 to 1,228 metres. Generated trees, lamps and estimated heights are illustrative.
+
+The original build counted 605 files totalling 12,613,528 bytes including compressed tiles. The static packaging workflow measures decoded size separately. No citywide coverage, live GPS service or public deployment is claimed.
+
+## Reproduce online
+
+In **Actions → Islamabad pilot → Run workflow**, choose main. The runner selects the Islamabad configuration, builds map tiles, prepares static files and checks Chromium rendering without the Node backend. Examine the run log and any preview artifact. The inherited development commands below default to Boston.
+
+Map inputs include [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps](https://overturemaps.org/) and [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). See the [source register](docs/ISLAMABAD.md#public-sources-and-conditions) and [data licenses](DATA_LICENSES.md). Code retains the [MIT license](LICENSE).
+
+---
+
+## Upstream reference · Living Boston
 
 **A miniature Boston that runs on the real city's data.** Trains, buses, ships and planes move where they really are.
 The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
