@@ -48,3 +48,21 @@ The upstream MIT license covers code. Data, fonts, imagery and other assets requ
 Use narrow commits with a reproducible check for each change. Keep generic engine edits isolated. Run the original city checks to catch regressions. Do not embed keys in Vite variables, client bundles, public logs or pull requests. Keep deployment credentials outside build jobs and prevent fork pull requests from accessing them. Validate downloaded archives, paths and decompressed sizes before extraction. Do not expose a general-purpose URL proxy. Keep a dated data inventory and replace failing providers only after verifying coverage, terms and free usage.
 
 Reference documentation includes [runner limits](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
+
+## Measured coverage · 13 December 2026
+
+[Transit check](https://github.com/Maryam-amjad4/living-islamabad/actions/runs/49125796815) used the PakBus archive with SHA-256 `062ed6b36ef834f6b025df1deac0ef8012df17cc15703491749ced333f909ce2`. The test counts 298 stop IDs in the box. A trip must serve two distinct timed stops in the box and run on the local calendar date. That leaves 1,549 trips across 13 routes. Only 693 trips have a line with at least two points. A route can have geometry for one direction only.
+
+| Route | Distinct local stop and shape pairs within 100 m |
+|---|---|
+| FR-06 | 21 of 21 |
+| FR-03A | 15 of 15 |
+| FR-08A | 15 of 15 |
+| FRG-1 | 14 of 14 |
+| FRB-1 | 8 of 8 |
+| FR-08C | 8 of 8 |
+| FR-14 | 3 of 3 |
+
+These 84 pairs passed a nearest-segment check in approximate local metres. A path crossing near a stop does not establish correct direction, order or vehicle position. Start with FR-06. Require increasing distance along each trip, valid time intervals, and correct handling of clipping at the pilot boundary. Do not transfer a shape to a trip without one. FR-10, FR-07, FR-01, EX-16, FR-09 and ST-02 had no matched path and should stay timetable-only in this sample.
+
+The [first geography run](https://github.com/Maryam-amjad4/living-islamabad/actions/runs/49124905087) used Overture 2026-11-18.0. Counts from overlapping OSM and Overture inputs must not be added together. The pilot map excludes GTFS during the separate geography test. Transit coverage is a data check only. The [initial feed run](https://github.com/Maryam-amjad4/living-islamabad/actions/runs/49125060195) sampled weather, airport, transit metadata and aircraft. No air quality key was used.
