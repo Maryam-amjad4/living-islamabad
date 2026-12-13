@@ -12,7 +12,7 @@ V=$ROOT/.geo/venv-world
 PY=$V/bin/python
 [ -f "$C/bake.json" ] || { echo "$C/bake.json is missing: it names the OpenStreetMap extract to build from (see docs/NEW_CITY.md)"; exit 1; }
 cfg() { "$PY" -c "import json,sys; v=json.load(open('$C/bake.json')).get(sys.argv[1]); print('\n'.join(v) if isinstance(v,list) else (v or ''))" "$1"; }
-get() { [ -s "$2" ] || { echo "downloading $1"; curl -fSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
+get() { [ -s "$2" ] || { echo "downloading $1"; curl -fSL --connect-timeout 25 --retry 5 --retry-all-errors --retry-max-time 150 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
 OSM=$(cfg osm); [ -n "$OSM" ] || { echo "$C/bake.json needs \"osm\": the address of an .osm.pbf extract that covers the place (download.geofabrik.de lists them)"; exit 1; }
 case "$OSM" in *REGION-latest*) echo "$C/bake.json still has the placeholder in \"osm\": put the address of an .osm.pbf extract that covers the place there (download.geofabrik.de lists them)"; exit 1;; esac
 get "$OSM" "$G/osm/region.osm.pbf"
