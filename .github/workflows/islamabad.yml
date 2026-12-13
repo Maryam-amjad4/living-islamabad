@@ -1,0 +1,45 @@
+name: Islamabad pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/islamabad.yml', 'cities/islamabad/**']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.repository == 'Maryam-amjad4/living-islamabad'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CITY: islamabad
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - run: npm ci
+      - run: npm run bake
+      - run: npm run build
+      - name: Check geography and static hosting budget
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('dist')
+          meta=json.loads(Path('web/public/city/meta.json').read_text())
+          print(str(meta)[:800])
+          assert meta['city']=='islamabad'
+          files=[p for p in root.rglob('*') if p.is_file()]
+          tiles=[p for p in Path('web/public/city').rglob('*') if p.is_file()]
+          assert len(tiles)>2 and (root/'index.html').exists()
+          if not (root/'city/meta.json').exists(): files+=tiles
+          largest=max(files,key=lambda p:p.stat().st_size)
+          print(len(files),sum(p.stat().st_size for p in files),largest,largest.stat().st_size)
+          assert len(files)<18000 and largest.stat().st_size<20*1024**2
+          PY
