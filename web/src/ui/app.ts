@@ -53,7 +53,7 @@ export class App {
   private renderStatus() {
     if (String(CITY.id) === 'islamabad' && !this.live.connected) {
       this.status.className = 'status';
-      this.status.textContent = 'Static preview · No live feeds';
+      if (!this.status.textContent) this.status.textContent = 'Checking conditions…';
       return;
     }
     const hs = [...this.live.health.values()].filter((x) => x.state !== 'dormant'), bad = hs.filter((x) => x.state === 'error' || x.state === 'stale').length, s = this.status; s.className = 'status ' + (!this.live.connected ? 'off' : bad > hs.length * 0.25 ? 'warn' : 'ok'); const mv = [...this.fleet.tracks.values()].length; s.replaceChildren(h('i'), !this.live.connected ? 'Reconnecting…' : `${mv.toLocaleString()} moving · ${hs.filter((x) => x.state === 'ok').length} sources live${layer('traffic').on ? ' · street cars simulated' : ''}`); }

@@ -14,6 +14,7 @@ import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
+import { startIslamabad } from './live/islamabad.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
@@ -68,7 +69,8 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
 // The Islamabad pilot ships without a Node event stream. Keep local animation independent.
-if (String(CITY.id) !== 'islamabad') live.start();
+if (String(CITY.id) === 'islamabad') startIslamabad(live, fleet, clock);
+else live.start();
 void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data

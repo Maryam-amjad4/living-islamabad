@@ -25,3 +25,10 @@ i=0; cfg gtfs | while read -r u; do [ -n "$u" ] || continue; get "$u" "$G/misc/g
 "$PY" $B/shapes.py "$G" "$OUT"
 "$PY" $B/codec.py "$OUT"
 echo "$CITY baked into $OUT"
+
+if [ "$CITY" = islamabad ]; then
+  "$PY" cities/islamabad/schedule.py "$OUT/islamabad-buses.json" || {
+    echo 'Schedule unavailable, preserving the static map'
+    echo '{}' > "$OUT/islamabad-buses.json"
+  }
+fi

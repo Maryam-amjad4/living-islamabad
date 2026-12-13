@@ -38,3 +38,5 @@ largest=max(files,key=lambda p:p.stat().st_size)
 print(len(files),sum(p.stat().st_size for p in files),largest,largest.stat().st_size)
 assert len(files)<18000 and largest.stat().st_size<20*1024**2
 PY
+
+printf '%s\n' '{"version":1,"include":["/api/weather"],"exclude":[]}' > dist/_routes.json
