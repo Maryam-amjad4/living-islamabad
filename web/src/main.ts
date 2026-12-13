@@ -1,3 +1,4 @@
+import { explore } from './live/explore.ts';
 import { Tours } from './live/tours.ts';
 import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
@@ -71,6 +72,7 @@ fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id 
 // The Islamabad pilot ships without a Node event stream. Keep local animation independent.
 if (String(CITY.id) === 'islamabad') startIslamabad(live, fleet, clock);
 else live.start();
+if (String(CITY.id) === 'islamabad') explore(en,fleet,clock);
 void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data
@@ -89,8 +91,8 @@ en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, li
 // fallback used to drop the screen alone, leaving the camera at its pulled-back start and the welcome unshown.
 function openUp(flySeconds: number) {
   boot.classList.add('out'); setTimeout(() => boot.remove(), 1400);
-  if (!hash) en.rig.flyTo(OPENING, flySeconds);
-  setTimeout(() => app.welcome(), hash ? 2500 : 5200);
+  if (!hash && !document.querySelector("#journey")?.shadowRoot?.querySelector("section:not([hidden])")) en.rig.flyTo(OPENING, flySeconds);
+  if (String(CITY.id) !== "islamabad") setTimeout(() => app.welcome(), hash ? 2500 : 5200);
 }
 setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 

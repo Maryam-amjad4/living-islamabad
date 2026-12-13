@@ -104,6 +104,7 @@ def lanes(s, d):
 ROADS = []
 for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, lit in L['road']:
     if tn: continue
+    if CITY_ID == 'islamabad' and ow == '-1': g = shapely.reverse(g)
     one = ow in ('yes', '1', '-1')
     d = 1 if link else (DEFL[c] if (not one or c in (0,)) else max(1, DEFL[c] - (1 if c > 3 else 0)))
     n = lanes(ln, d); w = n * WIDTH[c]
@@ -119,6 +120,17 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, lit in L['road']
     except Exception: lyr = 0
     if hw == 'footway' and g.length < 4: continue
     ROADS.append((g, c, MAT[mat], w, br, lyr, one, n, name, link, lit))
+if CITY_ID == 'islamabad':
+    # OSM vertices shared by multiple ways are junctions. Do not join grade-separated crossings.
+    drive = []
+    for line, roadclass, _, width, bridge, _, one_way, _, label, _, _ in ROADS:
+        if roadclass > 5 or bridge: continue
+        pts = [[round(x,1),round(-y,1)] for x,y in line.coords if X0 < x < X1 and N0 < y < N1]
+        if len(pts)>1 and len(pts)==len(line.coords):
+            drive.append([label,0 if one_way else round(min(2.2,width*.22),2),pts])
+    os.makedirs(OUT,exist_ok=True)
+    with open(f'{OUT}/streets.json','w') as fh: json.dump(drive,fh,separators=(',',':'))
+    log('Drivable ways',len(drive))
 rd_tree = STRtree([r[0] for r in ROADS])
 RAILS = [(g, k, br, tn, n, s) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
 rl_tree = STRtree([r[0] for r in RAILS])
@@ -393,6 +405,7 @@ for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
 OTREE = STRtree([x[1] for x in OB]) if OB else None
 
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
+ISB_SITES = [(*fwd(lon,lat),r) for lat,lon,r in [(33.72971,73.03715,83),(33.70753,73.05000,102),(33.69345,73.06831,42)]] if CITY_ID == 'islamabad' else []
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
 if len(bg):
     bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
@@ -512,6 +525,7 @@ def building_tile(tx, ty):
     ks = BYT.get((tx, ty), [])
     for k in ks:
         hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = bg[k]; x, n = cent[k]
+        if CITY_ID == 'islamabad' and any((x-lx)**2+(n-ln)**2 < r*r for lx,ln,r in ISB_SITES): continue
         if BAREA[k] < 12: continue
         bld_geoms.append(g)
         osm_h, osm_fl, osm_nm, osm_ty = None, None, '', ''

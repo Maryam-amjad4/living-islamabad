@@ -87,6 +87,14 @@ jobs:
             await p.evaluate(()=>document.querySelector('#isb-preview').click());
             await p.waitForFunction(()=>window.lb.fleet.tracks.size>0,null,{timeout:20000});
             console.log('Noon scheduled buses',await p.evaluate(()=>window.lb.fleet.tracks.size));
+            await p.waitForFunction(()=>document.querySelector('#journey')?.shadowRoot?.getElementById('drive')?.disabled===false);
+            const click=id=>p.evaluate(id=>document.querySelector('#journey').shadowRoot.getElementById(id).click(),id);
+            const fov=n=>p.waitForFunction(n=>window.lb.e.rig.cam.fov===n,n,{timeout:60000});
+            await click('launch');await click('ride');await fov(69);await click('view');await fov(53);await click('back');
+            await click('drive');await fov(53);await p.keyboard.press('w');await click('view');await fov(69);
+            await click('back');await click('play');await fov(20);await click('pause');await click('next');await click('replay');
+            await p.waitForFunction(()=>window.lb.e.rig.pose.dist<800,null,{timeout:90000});
+            console.log('Tour and both vehicle perspectives passed');
             console.log(await p.title(),await p.evaluate(()=>window.lb.e.city.meta.city));
             if(errors.length||!(await p.title()).includes('Islamabad')) throw Error('render check failed');
           } finally {
