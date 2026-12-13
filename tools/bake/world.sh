@@ -15,7 +15,11 @@ cfg() { "$PY" -c "import json,sys; v=json.load(open('$C/bake.json')).get(sys.arg
 get() { [ -s "$2" ] || { echo "downloading $1"; curl -fSL --connect-timeout 25 --retry 5 --retry-all-errors --retry-max-time 150 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
 OSM=$(cfg osm); [ -n "$OSM" ] || { echo "$C/bake.json needs \"osm\": the address of an .osm.pbf extract that covers the place (download.geofabrik.de lists them)"; exit 1; }
 case "$OSM" in *REGION-latest*) echo "$C/bake.json still has the placeholder in \"osm\": put the address of an .osm.pbf extract that covers the place there (download.geofabrik.de lists them)"; exit 1;; esac
-get "$OSM" "$G/osm/region.osm.pbf"
+if ! get "$OSM" "$G/osm/region.osm.pbf"; then
+  [ "$CITY" = islamabad ] || exit 1
+  echo "Primary extract unavailable. Using BBBike Pakistan (OpenStreetMap, ODbL)."
+  get "https://data.bbbike.org/osm/pbf/region/asia/pakistan.osm.pbf" "$G/osm/region.osm.pbf"
+fi
 i=0; cfg gtfs | while read -r u; do [ -n "$u" ] || continue; get "$u" "$G/misc/gtfs_$i.zip" || echo "could not fetch $u; its lines will be missing"; i=$((i + 1)); done
 [ -s "$G/overture/water.parquet" ] || "$PY" $B/fetch_overture.py "$G/overture"
 [ -s "$G/osm/layers.pkl" ] || "$PY" $B/osm_extract.py "$G/osm/region.osm.pbf" "$G/osm/layers.pkl"
