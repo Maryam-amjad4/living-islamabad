@@ -67,7 +67,9 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-live.start(); void fleet.load().catch(() => {});
+// The Islamabad pilot ships without a Node event stream. Keep local animation independent.
+if (String(CITY.id) !== 'islamabad') live.start();
+void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; const cur = { snow: 0, wet: 0, cloud: 0.3, precip: 0, snowf: 0, vis: 16000 };
