@@ -81,7 +81,7 @@ jobs:
             console.log(await p.title(),await p.evaluate(()=>window.lb.e.city.meta.city));
             if(errors.length||!(await p.title()).includes('Islamabad')) throw Error('render check failed');
           } finally {
-            await p.screenshot({path:'pilot.png'});
+            await p.screenshot({path:'pilot.png',timeout:120000});
             await b.close();
           }
           JS
