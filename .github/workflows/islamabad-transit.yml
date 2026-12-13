@@ -53,6 +53,30 @@ jobs:
           active=[t for t in trips if t['service_id'] in services]
           mapped=[t for t in active if shapes[t.get('shape_id','')]>1]
           n=lambda ts:len({t['route_id'] for t in ts})
+          import math
+          from html import escape
+          ll=lambda lat,lon:((float(lon)-73.047)*92500,(float(lat)-33.704)*111000)
+          points={s['stop_id']:ll(s['stop_lat'],s['stop_lon']) for s in rows('stops') if s['stop_id'] in local}
+          lines=collections.defaultdict(list)
+          for p in rows('shapes'):
+              lines[p['shape_id']].append((int(p['shape_pt_sequence']),ll(p['shape_pt_lat'],p['shape_pt_lon'])))
+          paths={k:[p for i,p in sorted(v)] for k,v in lines.items()}
+          def nearest(p,line):
+              best=float('inf')
+              for (x,y),(u,v) in zip(line,line[1:]):
+                  a,b=u-x,v-y
+                  t=min(1,max(0,((p[0]-x)*a+(p[1]-y)*b)/(a*a+b*b or 1)))
+                  best=min(best,math.hypot(x+t*a-p[0],y+t*b-p[1]))
+              return best
+          names={r['route_id']:r['route_short_name'] or r['route_id'] for r in rows('routes')}
+          details=[]
+          for rid in sorted({t['route_id'] for t in active}):
+              trips_for_route=[t for t in active if t['route_id']==rid]
+              pairs={(t.get('shape_id'),s) for t in trips_for_route for s in stops[t['trip_id']] if t.get('shape_id') in paths}
+              offsets=[nearest(points[s],paths[k]) for k,s in pairs]
+              label=escape(names[rid])[:50].replace(chr(10),' ')
+              detail=f'{label} | {len(trips_for_route)} trips | {sum(d<=100 for d in offsets)}/{len(offsets)} stop and shape pairs within 100 m' if pairs else f'{label} | {len(trips_for_route)} trips | no path'
+              details.append(detail)
           summary=f"""PakBus on {today} in Asia/Karachi
           - Feed SHA256 {feed['sha256']}
           - Stops inside rectangle {len(local)}
@@ -61,6 +85,7 @@ jobs:
           - Active routes with a shape of two or more points {n(mapped)} across {len(mapped)} trips
           - Live positions advertised by manifest {manifest['realtime']}
           """
+          summary+='\n'+'\n'.join('- '+d for d in details)
           print(summary)
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(summary,file=f)
           assert local and mapped, 'No usable active trips. Review the service calendar and bounds.'
