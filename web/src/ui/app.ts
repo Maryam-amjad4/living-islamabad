@@ -50,7 +50,13 @@ export class App {
   private renderMast() {
     const t = this.clock.now(); this.clockEl.textContent = fTime(t); this.dateEl.textContent = new Date(t).toLocaleDateString(LOCALE, { timeZone: CITY.tz, weekday: 'long', month: 'long', day: 'numeric' }); const w = this.clock.weather(), tide = this.live.get('tide'), p: string[] = []; if (w?.tempC != null) p.push(temp(w.tempC)); if (w?.text) p.push(String(w.text)); else if (w?.wx) p.push(w.wx); if (w?.windMps > 5) p.push(`${COMP(w.windDir ?? 0)} wind ${speed(w.windMps)}`); if (tide?.trend && this.clock.isLive) p.push(`tide ${tide.trend}`); this.wxEl.textContent = p.join(' · ').replace(/^(-?\d+°) · (.)/, (_m, a, b) => `${a} · ${b.toUpperCase()}`);
   }
-  private renderStatus() { const hs = [...this.live.health.values()].filter((x) => x.state !== 'dormant'), bad = hs.filter((x) => x.state === 'error' || x.state === 'stale').length, s = this.status; s.className = 'status ' + (!this.live.connected ? 'off' : bad > hs.length * 0.25 ? 'warn' : 'ok'); const mv = [...this.fleet.tracks.values()].length; s.replaceChildren(h('i'), !this.live.connected ? 'Reconnecting…' : `${mv.toLocaleString()} moving · ${hs.filter((x) => x.state === 'ok').length} sources live${layer('traffic').on ? ' · street cars simulated' : ''}`); }
+  private renderStatus() {
+    if (String(CITY.id) === 'islamabad' && !this.live.connected) {
+      this.status.className = 'status';
+      this.status.textContent = 'Static preview · No live feeds';
+      return;
+    }
+    const hs = [...this.live.health.values()].filter((x) => x.state !== 'dormant'), bad = hs.filter((x) => x.state === 'error' || x.state === 'stale').length, s = this.status; s.className = 'status ' + (!this.live.connected ? 'off' : bad > hs.length * 0.25 ? 'warn' : 'ok'); const mv = [...this.fleet.tracks.values()].length; s.replaceChildren(h('i'), !this.live.connected ? 'Reconnecting…' : `${mv.toLocaleString()} moving · ${hs.filter((x) => x.state === 'ok').length} sources live${layer('traffic').on ? ' · street cars simulated' : ''}`); }
   // ------------------------------------------------------------ feed
   private feedItems() {
     const now = this.clock.now(), out: { t: number; id: string; text: string; sub: string; w: number; act: () => void; c: string; icon: string }[] = []; const list = this.clock.isLive ? [...this.live.obs.values()] : this.clock.pastObs;
