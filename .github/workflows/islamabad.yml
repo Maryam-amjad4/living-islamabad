@@ -49,6 +49,12 @@ jobs:
               for x,y,*rest in tiles:
                   assert (dest/layer/f'{x}_{y}.bin').stat().st_size>0
           assert (dest/'height.bin').stat().st_size and (root/'index.html').exists()
+          labels=json.loads((dest/'places.json').read_text())
+          import re
+          names=[p['n'] for p in labels['places']]
+          print('Pilot labels',names)
+          assert not re.search(r'[\u0600-\u06ff]',json.dumps(labels,ensure_ascii=False))
+          assert any(re.search(r'[FG]-[56]',n) for n in names)
           files=[p for p in root.rglob('*') if p.is_file()]
           largest=max(files,key=lambda p:p.stat().st_size)
           print(len(files),sum(p.stat().st_size for p in files),largest,largest.stat().st_size)

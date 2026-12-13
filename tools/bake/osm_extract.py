@@ -3,6 +3,14 @@ import sys, pickle, osmium, shapely, numpy as np, time
 from shapely import wkb
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
+from english_names import english
+
+def display(tags):
+    if CITY_ID != 'islamabad':
+        return tags.get('name', '')
+    return english(tags.get('name:en'), tags.get('official_name:en'), tags.get('int_name'),
+                   tags.get('name'), tags.get('name:ur-Latn'), tags.get('name:ur'))
+
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.015
@@ -32,10 +40,10 @@ for o in fp:
         x, y = fwd(o.location.lon, o.location.lat); x, y = float(x), float(y)
         if t.get('natural') == 'tree': L['tree'].append((x, y, t.get('leaf_type', ''), t.get('height', '')))
         if t.get('highway') == 'street_lamp': L['lamp'].append((x, y))
-        if 'place' in t and 'name' in t: L['place'].append((x, y, t['place'], t['name'], t.get('population', '')))
-        if 'name' in t:
+        if 'place' in t and ('name' in t or (CITY_ID == 'islamabad' and 'name:en' in t)): L['place'].append((x, y, t['place'], display(t), t.get('population', '')))
+        if ('name' in t or (CITY_ID == 'islamabad' and 'name:en' in t)):
             for k, vs in POI.items():
-                if t.get(k) in vs: L['poi'].append((x, y, k, t[k], t['name'], t.get('wikidata', ''), 0.0, 'n%d' % o.id)); break
+                if t.get(k) in vs: L['poi'].append((x, y, k, t[k], display(t), t.get('wikidata', ''), 0.0, 'n%d' % o.id)); break
         if t.get('man_made') == 'lighthouse' and 'name' not in t: L['poi'].append((x, y, 'man_made', 'lighthouse', 'Lighthouse', '', 0.0, 'n%d' % o.id))
         continue
     if o.is_way():
@@ -50,10 +58,10 @@ for o in fp:
         g = to_local(g)
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
         if hw in ROAD:
-            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('lit', '')))
+            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, display(t), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('lit', '')))
         elif rw in ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge'):
-            L['rail'].append((g, rw, br, tn, ly, t.get('name', ''), t.get('service', ''), t.get('usage', '')))
-        elif ww in ('river', 'stream', 'canal'): L['waterway'].append((g, ww, t.get('name', ''), tn))
+            L['rail'].append((g, rw, br, tn, ly, display(t), t.get('service', ''), t.get('usage', '')))
+        elif ww in ('river', 'stream', 'canal'): L['waterway'].append((g, ww, display(t), tn))
         elif ae in ('runway', 'taxiway'): L['runway'].append((g, ae, t.get('ref', ''), t.get('width', '')))
         elif t.get('barrier') or mm: L['barrier'].append((g, t.get('barrier') or mm))
         continue
@@ -65,7 +73,7 @@ for o in fp:
             if t.get(k) == v: cls = c; break
         if t.get('highway') in ('pedestrian', 'footway') and t.get('area') != 'yes' and o.from_way(): cls = None if cls == 'plaza' else cls
         poi = None
-        if 'name' in t:
+        if ('name' in t or (CITY_ID == 'islamabad' and 'name:en' in t)):
             for k, vs in POI.items():
                 if t.get(k) in vs: poi = (k, t[k]); break
         if not (want or cls or poi): continue
@@ -77,18 +85,18 @@ for o in fp:
         if not g.is_valid: g = g.buffer(0)
         if g.is_empty: continue
         if nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin'):
-            if t.get('intermittent') != 'yes': L['water'].append((g, t.get('water', ''), t.get('name', ''), t.get('salt', ''), t.get('tidal', '')))
+            if t.get('intermittent') != 'yes': L['water'].append((g, t.get('water', ''), display(t), t.get('salt', ''), t.get('tidal', '')))
         elif mm in ('pier', 'breakwater', 'quay', 'groyne'): L['pier'].append((g, mm, t.get('floating', '')))
-        elif cls: L['area'].append((g, cls, t.get('name', ''), t.get('sport', '')))
+        elif cls: L['area'].append((g, cls, display(t), t.get('sport', '')))
         if 'building:part' in t: L['part'].append((g, dict((x.k, x.v) for x in t)))
         elif b:
-            nm = t.get('name', '')
+            nm = display(t)
             ht = t.get('height', '')
             lv = t.get('building:levels', '')
             rs = t.get('roof:shape', '')
             if nm: L['named_building'].append((g, nm, b, ht, t.get('wikidata', '')))
             L['osm_building'].append((g, b, nm, ht, lv, rs))
         if poi:
-            r = g.representative_point(); L['poi'].append((r.x, r.y, poi[0], poi[1], t['name'], t.get('wikidata', ''), g.area, 'a%d' % o.id))
+            r = g.representative_point(); L['poi'].append((r.x, r.y, poi[0], poi[1], display(t), t.get('wikidata', ''), g.area, 'a%d' % o.id))
 print({k: len(v) for k, v in L.items()}, round(time.time() - t0), flush=True)
 pickle.dump(L, open(out, 'wb'), protocol=5)
