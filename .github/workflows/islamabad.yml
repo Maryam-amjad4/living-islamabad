@@ -76,7 +76,7 @@ jobs:
           node --input-type=module <<'JS'
           import {chromium} from 'playwright';
           const b=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
-          const p=await b.newPage({viewport:{width:900,height:600}});
+          const p=await b.newPage({viewport:{width:1280,height:720}});
           const errors=[];
           p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
           p.on('response',r=>{if(r.status()>=400&&r.url().includes('/city/'))console.log('Missing',r.url())});
@@ -99,7 +99,7 @@ jobs:
             await click('launch');await click('ride');await fov(69);await click('view');await fov(53);await click('back');
             await click('drive');await fov(53);await p.keyboard.press('w');await click('view');await fov(69);
             await click('back');await click('play');await fov(20);await click('pause');await click('next');await click('replay');
-            await p.waitForFunction(()=>window.lb.e.rig.pose.dist<800,null,{timeout:90000});
+            await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-760)<1 && document.querySelector("#journey").shadowRoot.querySelector("progress").value>3,null,{timeout:90000});
             console.log('Tour and both vehicle perspectives passed');
             console.log(await p.title(),await p.evaluate(()=>window.lb.e.city.meta.city));
             if(errors.length||!(await p.title()).includes('Islamabad')) throw Error('render check failed');

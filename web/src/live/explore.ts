@@ -16,7 +16,14 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   section{border-radius:20px;background:#0d202bf5;padding:15px;width:min(365px,94vw);box-shadow:0 12px 42px #03131b55;border:1px solid #ffffff28;max-height:75dvh;overflow:auto}
   [hidden]{display:none!important}strong{font:23px/1.25 Georgia,serif}header,.row{display:flex;align-items:center;gap:6px}header{justify-content:space-between}.row{margin-top:8px}.row>*{flex:1}small{color:#98dec3;letter-spacing:.12em;font-size:10px;font-weight:bold}p{margin:7px 0;color:#d5e4e6;font-size:13px}select{min-width:0;width:100%}.primary{background:#b8f1d6;color:#0c3532;font-weight:650}.primary:hover{background:#92dec1}
   progress{width:100%;height:4px;accent-color:#b6f5d9}#controls button{touch-action:none;user-select:none}
-  @media(max-width:950px){:host{top:85px}section{max-height:62dvh}}
+  :host([data-open]){left:16px;transform:none;top:100px}
+  @media(max-width:1200px){section{width:300px;padding:12px}.row{gap:4px}button,select{font-size:13px;padding:7px}}
+  @media(max-width:800px){
+    :host{top:85px}
+    :host([data-open]){left:50%;transform:translateX(-50%);top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+    section{width:min(360px,94vw);max-height:42dvh;padding:10px 14px}
+    strong{font-size:18px}p{margin:4px 0;font-size:12px}.row{margin-top:4px}
+  }
   @media(max-height:570px){:host{left:12px;transform:none;top:68px}section{max-height:75dvh}}
   </style>
   <button id="launch">▶　Explore Islamabad</button>
@@ -58,12 +65,12 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   function menu(){
     const was=vehicle();
-    view('home');get('launch').hidden=true;panel.hidden=false;
+    rail.setAttribute('data-open','');view('home');get('launch').hidden=true;panel.hidden=false;
     if(was)rig.flyTo({...savedPose},reduce ? .01:1.7);
     write('tag','ISLAMABAD　/　EXPLORE');write('title','See the city');
     write('story','Five stops from the foothills to the city grid. Or step into a car or a scheduled bus.');
   }
-  function exit(){menu();panel.hidden=true;get('launch').hidden=false;}
+  function exit(){menu();rail.removeAttribute("data-open");panel.hidden=true;get('launch').hidden=false;}
   on('launch',menu);on('close',exit);on('menu',menu);on('back',menu);
   const oldUser=rig.onUser;
   rig.onUser=()=>{oldUser?.();if(mode==='tour'||vehicle())exit();};
@@ -90,7 +97,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   on('visit',()=>play(Number((get('site') as HTMLSelectElement).value),true));
   on('play',()=>play(0));on('prev',()=>stop(index-1));on('next',()=>stop(index+1));
-  on('pause',()=>{if(!paused)rig.snap({...rig.pose});paused=!paused;if(!paused&&elapsed<3)stop(index);write('pause',paused?'Resume':'Pause');});
+  on('pause',()=>{if(!paused)rig.snap({...rig.pose});paused=!paused;if(!paused&&elapsed>=12)stop(0);else if(!paused&&elapsed<3)stop(index);write('pause',paused?'Resume':'Pause');});
   on('replay',()=>play(0));on('rate',()=>{rate=rate===1?1.5:rate===1.5?2:1;write('rate',rate+'×');});
   function aerial(dist:number,tilt:number,spin:number){
     const {x,z}=rig.pose;exit();rig.flyTo({x,z,dist,tilt,az:tilt>85?0:rig.pose.az},reduce ? .01:2);
