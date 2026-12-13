@@ -1,3 +1,4 @@
+import {normalize,provider} from '../../../shared/isb-weather.js';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
 import type { Clock } from '../ui/clock.ts';
@@ -55,13 +56,21 @@ export function startIslamabad(live:Live,fleet:Fleet,clock:Clock) {
     if(document.hidden || Date.now()<due)return;
     due=Date.now()+900000;
     try {
-      const r=await fetch('/api/weather',{signal:AbortSignal.timeout(12000)});
-      if(!r.ok) throw Error();
-      const w=await r.json();
+      const read=async(url:string)=>{
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),12000);
+        try {
+          const r=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+          if(!r.ok)throw Error();
+          return await r.json();
+        } finally {clearTimeout(timer);}
+      };
+      const snapshot=await read('/api/weather').catch(()=>null);
+      const w=snapshot?.t ? snapshot : normalize(await read(provider));
       if(![w.t,w.tempC,w.windMps,w.cloud,w.precipMmH].every(Number.isFinite)||Math.abs(Date.now()-w.t)>5400000)throw Error();
       live.env.set('weather',{key:'weather',value:w,t:w.t,basis:'estimated',source:'Open-Meteo'});
       live.onEnv.forEach(fn=>fn('weather'));
-    } catch {due=Date.now()+300000;}
+    } catch {due=Date.now()+900000;}
   }
   function tick(){
     if(document.hidden)return;

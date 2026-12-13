@@ -75,12 +75,15 @@ jobs:
           p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
           p.on('response',r=>{if(r.status()>=400&&r.url().includes('/city/'))console.log('Missing',r.url())});
           await p.addInitScript(()=>sessionStorage.setItem('lb.force','1'));
+          await p.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{current:{time:Date.now()/1000,interval:900,temperature_2m:8.5,cloud_cover:40,precipitation:0.25,snowfall:0,wind_speed_10m:2,wind_direction_10m:336,weather_code:61}}}));
           try {
             await p.goto('http://127.0.0.1:7070/',{waitUntil:'domcontentloaded'});
             await p.waitForFunction(()=>window.lb?.e?.city?.loadedOnce,null,{timeout:90000});
             await p.waitForSelector('.boot',{state:'detached',timeout:60000});
             await p.waitForFunction(()=>!document.querySelector('#isb-preview')?.disabled,null,{timeout:20000});
+            await p.waitForFunction(()=>window.lb?.live?.get('weather')?.precipMmH===1,null,{timeout:15000});
             await p.evaluate(()=>document.querySelector('.status').click());
+            await p.waitForSelector('dialog[open]',{timeout:10000});
             await p.evaluate(()=>document.querySelector('#isb-preview').click());
             await p.waitForFunction(()=>window.lb.fleet.tracks.size>0,null,{timeout:20000});
             console.log('Noon scheduled buses',await p.evaluate(()=>window.lb.fleet.tracks.size));
