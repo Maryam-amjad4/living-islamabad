@@ -1,0 +1,57 @@
+name: Islamabad feed audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/islamabad-feeds.yml']
+  schedule:
+    - cron: '17 * 13,14 12 *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sample:
+    if: github.repository == 'Maryam-amjad4/living-islamabad'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Sample public endpoints and report observation age
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request
+          now=dt.datetime.now(dt.timezone.utc)
+          if os.environ['GITHUB_EVENT_NAME']=='schedule' and not ('2026-12-13T15' <= now.isoformat() < '2026-12-14T16'):
+              raise SystemExit
+          feeds=[
+            ('City weather','https://api.open-meteo.com/v1/forecast?latitude=33.704&longitude=73.047&current=temperature_2m,precipitation,cloud_cover,wind_speed_10m&timeformat=unixtime'),
+            ('Airport','https://aviationweather.gov/api/data/metar?ids=OPIS&format=json'),
+            ('Bus schedule','https://pakbus.app/gtfs/feeds.json'),
+            ('Aircraft count','https://api.adsb.lol/v2/lat/33.69/lon/73.04/dist/30')]
+          errors=[]
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              print(now.isoformat(),file=out)
+              for name,url in feeds:
+                  try:
+                      req=urllib.request.Request(url,headers={'User-Agent':'LivingIslamabad/0.1 (github.com/Maryam-amjad4/living-islamabad)'})
+                      with urllib.request.urlopen(req,timeout=20) as r: d=json.loads(r.read(2000000))
+                      if name=='Bus schedule':
+                          f=next(f for f in d['feeds'] if f['status']=='available')
+                          assert f['startDate']<=now.date().isoformat()<=f['endDate'] and f['scheduledRoutes']>0
+                          info='active catalogue, network-wide scheduled routes '+str(int(f['scheduledRoutes']))
+                      elif name=='Aircraft count':
+                          info=str(len(d['ac']))+' aircraft in sample (zero is inconclusive)'
+                      else:
+                          if name=='Airport':
+                              assert d[0]['icaoId']=='OPIS' and isinstance(d[0]['temp'],(float,int))
+                              stamp=d[0]['obsTime']
+                          else:
+                              assert isinstance(d['current']['temperature_2m'],(float,int))
+                              stamp=d['current']['time']
+                          age=round((now.timestamp()-stamp)/60)
+                          info=f'{age} minutes old'
+                          if not -15<=age<=90: errors.append(name);info+=' (stale or invalid)'
+                  except Exception as e:
+                      errors.append(name)
+                      info=type(e).__name__+' '+str(getattr(e,'code',''))
+                  print(name,info)
+                  print(f'- {name} — {info}',file=out)
+          if errors: raise SystemExit('Check '+', '.join(errors))
+          PY
