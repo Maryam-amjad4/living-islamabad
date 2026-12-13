@@ -1,0 +1,67 @@
+name: Islamabad transit coverage
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/islamabad-transit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Match stops, service and shapes to the pilot
+        run: |
+          python3 - <<'PY'
+          import collections,csv,datetime as dt,hashlib,io,json,os,urllib.request,zipfile
+          from zoneinfo import ZoneInfo
+          def read(path,cap):
+              with urllib.request.urlopen('https://pakbus.app/gtfs/'+path,timeout=45) as r:
+                  data=r.read(cap+1)
+                  assert len(data)<=cap
+                  return data
+          manifest=json.loads(read('feeds.json',1000000))
+          feed=next(f for f in manifest['feeds'] if f['source']=='pakbus' and f['status']=='available')
+          raw=read('pakbus.zip',30000000)
+          assert hashlib.sha256(raw).hexdigest()==feed['sha256']
+          z=zipfile.ZipFile(io.BytesIO(raw))
+          assert sum(f.file_size for f in z.infolist())<250000000
+          def rows(name):
+              if name+'.txt' in z.namelist():
+                  with z.open(name+'.txt') as src:
+                      yield from csv.DictReader(io.TextIOWrapper(src,encoding='utf-8-sig'))
+          b=json.load(open('cities/islamabad/city.json'))['bounds']
+          def inside(s):
+              return b['south']<=float(s['stop_lat'])<=b['north'] and b['west']<=float(s['stop_lon'])<=b['east']
+          local={s['stop_id'] for s in rows('stops') if s['stop_lat'] and s['stop_lon'] and inside(s)}
+          today=dt.datetime.now(ZoneInfo('Asia/Karachi')).date()
+          day=today.strftime('%Y%m%d')
+          services={s['service_id'] for s in rows('calendar') if s['start_date']<=day<=s['end_date'] and s[today.strftime('%A').lower()]=='1'}
+          for e in rows('calendar_dates'):
+              if e['date']==day:
+                  (services.add if e['exception_type']=='1' else services.discard)(e['service_id'])
+          stops=collections.defaultdict(set)
+          for s in rows('stop_times'):
+              if s['stop_id'] in local and (s['departure_time'] or s['arrival_time']):
+                  stops[s['trip_id']].add(s['stop_id'])
+          shapes=collections.Counter(s['shape_id'] for s in rows('shapes'))
+          trips=[t for t in rows('trips') if len(stops[t['trip_id']])>=2]
+          active=[t for t in trips if t['service_id'] in services]
+          mapped=[t for t in active if shapes[t.get('shape_id','')]>1]
+          n=lambda ts:len({t['route_id'] for t in ts})
+          summary=f"""PakBus on {today} in Asia/Karachi
+          - Feed SHA256 {feed['sha256']}
+          - Stops inside rectangle {len(local)}
+          - Routes with at least two timed stops inside {n(trips)}
+          - Active routes today {n(active)} across {len(active)} trips
+          - Active routes with a shape of two or more points {n(mapped)} across {len(mapped)} trips
+          - Live positions advertised by manifest {manifest['realtime']}
+          """
+          print(summary)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(summary,file=f)
+          assert local and mapped, 'No usable active trips. Review the service calendar and bounds.'
+          PY
