@@ -1,0 +1,50 @@
+# Living Islamabad · delivery and verification
+
+Central Islamabad is the first test area. The rectangle runs from 33.658° to 33.750° N and 72.992° to 73.102° E, roughly 10 × 10 km. This covers the area around Faisal Mosque, F-9 Park and the Blue Area. The airport and much of the twin cities are outside it. The camera starts at 33.704° N, 73.047° E. Show local time in Asia/Karachi and metric units.
+
+## How to check progress online
+
+Open [pilot runs](https://github.com/Maryam-amjad4/living-islamabad/actions/workflows/islamabad.yml). A maintainer can select **Run workflow** on main to rebuild. Inspect the map generation logs, static file budget and browser result separately. A successful screenshot step produces a short-lived pilot.png artifact, including on some failures. Check that the actual city is visible. A screenshot of an error page fails review.
+
+Open [feed samples](https://github.com/Maryam-amjad4/living-islamabad/actions/workflows/islamabad-feeds.yml) for individual timestamps and errors. The initial sample on 13 December at 20:01 PKT reported a 2-minute-old weather model time, a 32-minute-old airport report, an active nationwide schedule and zero aircraft in range. This is one observation. Hourly samples are scheduled around minute 17 through 14 December 2026 at 20:17 PKT. Scheduled runs can be delayed or dropped. Count missing slots separately. Remove the schedule after the audit. The date guard suppresses future network sampling outside this window.
+
+## Decisions and tradeoffs
+
+| Decision | Why | Check before expanding |
+|---|---|---|
+| Standard GitHub-hosted Ubuntu runner, public repository | No laptop or persistent VM | Log duration, output size and failures. Do not enable larger runners. |
+| Build with CITY=islamabad | The upstream default remains Boston | Require the Islamabad metadata ID and title. |
+| Separate static geometry from optional observations | The upstream Node server has SQLite, event streams and image proxy routes | Serve from a plain static host with no API routes. Check missing requests and offline controls. |
+| Unpack gzip assets during packaging | The original server adds Content-Encoding dynamically | Compare manifest entries to files and check decoded size. |
+| Cloudflare Pages Free target | Keep map requests separate from function quotas | Reject 18,000+ files or any file at least 20 MiB. Preserve the last good release. |
+| Optional Worker and KV | Share one snapshot per observation cycle | Measure CPU and quota usage before enabling. Keep the map usable if storage or requests fail. |
+
+## Implementation sequence and acceptance
+
+1. **Prove the map.** Run upstream tests, generate geometry, validate all listed tiles, serve the package, render a camera view. Inspect F-9 Park, the Faisal Mosque area, the Blue Area and the foothills for displaced roads, flat terrain and missing geometry. Compare against public mapping. Log incorrect heights as estimates. Check mobile and desktop separately. A software rendering smoke test cannot certify device performance.
+2. **Prepare static publication.** Audit visible credits, eliminate Boston-specific onboarding and unsupported panels, and replace any missing film fallback with a still or accessible map description. Serve the root of dist with city assets included. Confirm direct tile responses and absence of repeated requests to unavailable APIs. Use a free pages.dev address. Publish only a validated output with redistribution rights. No paid upgrades or card-dependent fallback.
+3. **Connect conditions.** Start with city weather. A scheduled task reads allowlisted endpoints and writes a validated snapshot. Store provider, units, observation time, collection time, coverage, attribution and quality per field. Reject malformed numbers, implausible future times and missing units. Keep a last good reading with its original timestamp. Hide stale effects. Poll once per five minutes only in a visible tab with backoff and jitter. Keep simulated entities separate because the upstream snapshot handler removes entities absent from a response.
+4. **Add movement.** Process GTFS offline. Select only trips serving the pilot, check calendar exceptions, route geometry, stop order, time zone and service after midnight. Compute distance along paths between stops. Label positions scheduled or estimated. Test left-hand travel, loops, terminus dwell, cancelled service and expired timetables. Hide unsupported routes. Never present timetable interpolation as GPS.
+5. **Expand deliberately.** Increase bounds after budget and visual tests. Add original landmark geometry, English and Urdu labels, reduced motion, keyboard navigation, guided tours and low-detail rendering. Target 30 FPS on a representative device and an initial transfer below 15 MB. Measure both before making a performance claim.
+6. **Release.** Check for exposed credentials, malformed feed responses, missing credits, stale data, inaccessible controls and quota exhaustion. Verify rollback to a known-good deployment. Record commit, checks, screenshots, outstanding risks and costs in each release.
+
+## Public sources and conditions
+
+| Input | Use and limits |
+|---|---|
+| [Geofabrik Pakistan](https://download.geofabrik.de/asia/pakistan.html) | Credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Preserve ODbL obligations for distributed databases. |
+| [Overture](https://docs.overturemaps.org/attribution/) | Buildings and water. Record release, themes and required source credits. Review applicable licenses before publishing derived files. |
+| [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | Height model. Identify upstream elevation source and include applicable credits before release. |
+| [PakBus](https://pakbus.app/data) | Static data. Credit Pakistan Bus Routes contributors and © OpenStreetMap contributors. Verify the [data license](https://github.com/ShahzebSpeaks/pakistan-bus-routes/blob/main/DATA_LICENSE.md) for each release. |
+| [Open-Meteo](https://open-meteo.com/en/terms) | Non-commercial free service. Attribute model output. A model timestamp is not a sensor measurement. |
+| [Aviation Weather](https://aviationweather.gov/data/api/) | OPIS airport observations only. Display separately from city estimates. |
+| [OpenAQ F-7](https://explore.openaq.org/locations/4515644) | Optional. Requires a free API key stored server-side and sensor attribution. Never extrapolate a single station to every sector. |
+| [adsb.lol](https://www.adsb.lol/docs/open-data/api) | Aggregate coverage test only. Zero results cannot establish absence of flights. Leave the layer off pending evidence and license review. |
+
+The upstream MIT license covers code. Data, fonts, imagery and other assets require separate review. Retain the original LICENSE. Exclude unverified feeds, private endpoints and copied landmark assets.
+
+## Maintenance rules
+
+Use narrow commits with a reproducible check for each change. Keep generic engine edits isolated. Run the original city checks to catch regressions. Do not embed keys in Vite variables, client bundles, public logs or pull requests. Keep deployment credentials outside build jobs and prevent fork pull requests from accessing them. Validate downloaded archives, paths and decompressed sizes before extraction. Do not expose a general-purpose URL proxy. Keep a dated data inventory and replace failing providers only after verifying coverage, terms and free usage.
+
+Reference documentation includes [runner limits](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
