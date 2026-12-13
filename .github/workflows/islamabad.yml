@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/islamabad.yml', 'cities/islamabad/**']
+    paths: ['.github/workflows/islamabad.yml', 'cities/islamabad/**', 'tools/bake/english_names.py']
 permissions:
   contents: read
 jobs:
@@ -53,7 +53,9 @@ jobs:
           import re
           names=[p['n'] for p in labels['places']]
           print('Pilot labels',names)
-          assert not re.search(r'[\u0600-\u06ff]',json.dumps(labels,ensure_ascii=False))
+          for group,rows in labels.items():
+              for row in rows:
+                  assert not re.search(r'[\u0600-\u06ff]',json.dumps(row,ensure_ascii=False)), (group,row)
           assert any(re.search(r'[FG]-[56]',n) for n in names)
           files=[p for p in root.rglob('*') if p.is_file()]
           largest=max(files,key=lambda p:p.stat().st_size)

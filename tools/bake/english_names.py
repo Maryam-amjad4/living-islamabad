@@ -24,7 +24,7 @@ def english(*values):
             return LETTERS.get(letter, letter.upper()) + '-' + number + ('/' + sub if sub else '')
         # Retain the Latin portion of bilingual labels. Never invent a translation.
         if re.search('[A-Za-z]', value):
-            if any(c.isalpha() and 'LATIN' not in unicodedata.name(c, '') for c in value):
-                value = ''.join(c for c in value if c.isascii()).strip(' ()[]-/|,')
+            if re.search(r'[\u0600-\u06ff]', value) or any(c.isalpha() and 'LATIN' not in unicodedata.name(c, '') for c in value):
+                value = re.sub(r'[^\x20-\x7e]+', ' ', value).strip(' ()[]-/|,')
             return ' '.join(value.split())
     return ''
