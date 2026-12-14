@@ -1,6 +1,6 @@
 # Living Islamabad · delivery and verification
 
-Central Islamabad is the first test area. The rectangle runs from 33.658° to 33.750° N and 72.992° to 73.102° E, roughly 10 × 10 km. This covers the area around Faisal Mosque, F-9 Park and the Blue Area. The airport and much of the twin cities are outside it. The camera starts at 33.704° N, 73.047° E. Show local time in Asia/Karachi and metric units.
+The map follows OpenStreetMap administrative relation 358002 (ICT). The amber outline is simplified for display and is unsuitable for surveying. One-kilometre terrain tiles include a buffer for continuity and extra western coverage at B-17. The rectangular download window is not the territory boundary. Height, building and road coverage varies by source. The street simulation omits elevated roads and can restart at dead ends. Driving is not a routing service.
 
 ## How to check progress online
 

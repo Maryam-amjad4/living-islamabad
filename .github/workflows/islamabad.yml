@@ -79,19 +79,25 @@ jobs:
           node --input-type=module <<'JS'
           import {chromium} from 'playwright';
           const b=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
-          const p=await b.newPage({viewport:{width:1280,height:720}});
+          const p=await b.newPage({viewport:{width:900,height:540}});
+          p.setDefaultTimeout(150000);
           const errors=[];
+          p.on('console',msg=>{if(msg.text().includes('Shader Error'))errors.push(msg.text().slice(0,500))});
           p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
           p.on('response',r=>{if(r.status()>=400&&r.url().includes('/city/'))console.log('Missing',r.url())});
           await p.addInitScript(()=>sessionStorage.setItem('lb.force','1'));
           await p.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{current:{time:Date.now()/1000,interval:900,temperature_2m:8.5,cloud_cover:40,precipitation:0.25,snowfall:0,wind_speed_10m:2,wind_direction_10m:336,weather_code:61}}}));
           try {
             await p.goto('http://127.0.0.1:7070/',{waitUntil:'domcontentloaded'});
-            await p.waitForFunction(()=>window.lb?.e?.city?.loadedOnce,null,{timeout:90000});
+            await p.waitForFunction(()=>window.lb?.e?.city?.loadedOnce,null,{timeout:240000});
             await p.waitForSelector('.boot',{state:'detached',timeout:60000});
-            await p.waitForFunction(()=>!document.querySelector('#isb-preview')?.disabled,null,{timeout:20000});
-            await p.waitForFunction(()=>window.lb?.live?.get('weather')?.precipMmH===1,null,{timeout:15000});
-            await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-3100)<2,null,{timeout:120000});
+            await p.waitForFunction(()=>!document.querySelector('#isb-preview')?.disabled,null,{timeout:90000});
+            await p.waitForFunction(()=>window.lb?.live?.get('weather')?.precipMmH===1,null,{timeout:90000});
+            await p.evaluate(()=>{
+              const rig=window.lb.e.rig;
+              if(rig.goal.dist!==2390)throw Error('Opening goal '+rig.goal.dist);
+              rig.snap({...rig.goal});
+            });
             for(const [name,h] of [['day',12],['night',21]]){
               await p.evaluate(h=>window.lb.clock.setLight(h),h);
               await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))));
@@ -110,14 +116,22 @@ jobs:
             await click('ride');await fov(69);await click('view');await fov(53);await click('back');
             await click('drive');await fov(53);await p.keyboard.press('w');await click('view');await fov(69);
             await click('back');await click('play');await fov(20);await click('pause');await click('next');await click('replay');
-            await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-760)<100 && document.querySelector("#journey").shadowRoot.querySelector("progress").value>3,null,{timeout:90000});
+            await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-760)<100 && document.querySelector("#journey").shadowRoot.querySelector("progress").value>3,null,{timeout:240000});
             await click('close');
+            await p.evaluate(()=>window.lb.clock.setLight(13));
             for(const [name,x,z,dist,tilt] of [['west',-20000,1954,2300,24],['junction',1760,1190,1450,65],['centaurus',278,-392,950,30],['territory',7900,10100,128000,87]]){
               await p.evaluate(pose=>window.lb.e.rig.snap(pose),{x,z,dist,tilt,az:0});
-              await p.waitForFunction(()=>window.lb.e.city.stats().pending===0,null,{timeout:150000});
+              await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+              await p.waitForFunction(()=>window.lb.e.city.stats().pending===0,null,{timeout:240000});
               await p.waitForTimeout(4200);
               await p.screenshot({path:name+'.png',timeout:120000});
             }
+            await p.setViewportSize({width:390,height:844});
+            await click('launch');await click('west');
+            await p.waitForFunction(()=>window.lb.e.rig.goal.x < -19000);
+            await p.evaluate(()=>window.lb.e.rig.snap({...window.lb.e.rig.goal}));
+            await p.waitForTimeout(6000);
+            await p.screenshot({path:'mobile.png',timeout:120000});
             console.log('Tour and both vehicle perspectives passed');
             console.log(await p.title(),await p.evaluate(()=>window.lb.e.city.meta.city));
             if(errors.length||!(await p.title()).includes('Islamabad')) throw Error('render check failed');

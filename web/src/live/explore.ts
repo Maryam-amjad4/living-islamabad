@@ -27,6 +27,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   @media(max-height:570px){:host{left:12px;transform:none;top:68px}section{max-height:75dvh}}
   </style>
+  <div hidden id="key" style="color:#fff;background:#152933eb;padding:6px 12px;border-radius:18px;font-size:12px;text-align:center"><span style="color:#ffb849">━━</span> ICT boundary · OpenStreetMap</div>
   <button id="launch">▶　Explore Islamabad</button>
   <section hidden aria-label="City experiences">
     <header><div><small id="tag">ISLAMABAD　/　EXPLORE</small><br><strong id="title">See the city</strong></div><button id="close" aria-label="Exit experience">✕</button></header>
@@ -121,7 +122,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
       line.renderOrder=65;boundary.add(line);
     }
   }).catch(()=>write('extent','Overview only'));
-  en.onFrame.push(()=>{boundary.visible=!vehicle()&&rig.pose.dist>10500;});
+  en.onFrame.push(()=>{boundary.visible=!vehicle()&&rig.pose.dist>10500;get('key').hidden=!boundary.visible||!boundary.children.length||!panel.hidden;});
   on('extent',()=>{
     exit();
     rig.flyTo({x:7900,z:10100,az:0,dist:128000,tilt:87},reduce ? .01:3);

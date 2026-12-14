@@ -663,7 +663,9 @@ def building_tile(tx, ty):
 def run(job):
     k, tx, ty = job
     try: return k, {'g': ground_tile, 'f': far_tile, 'b': building_tile}[k](tx, ty)
-    except Exception: print('ERR', job, traceback.format_exc()[-900:], flush=True); return k, None
+    except Exception:
+        if CITY_ID == 'islamabad': raise
+        print('ERR', job, traceback.format_exc()[-900:], flush=True); return k, None
 
 if __name__ == '__main__':
     jobs = []
