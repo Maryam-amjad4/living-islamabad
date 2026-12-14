@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/islamabad.yml', 'cities/islamabad/**', 'tools/bake/english_names.py', 'tools/bake/world.sh']
+    paths: ['.github/workflows/islamabad.yml', 'web/src/live/navigation.ts', 'web/src/live/explore.ts', 'web/src/engine/camera.ts', 'cities/islamabad/**', 'tools/bake/english_names.py', 'tools/bake/world.sh']
 permissions:
   contents: read
 jobs:

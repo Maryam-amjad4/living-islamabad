@@ -69,7 +69,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
   const vehicle=()=>mode==='drive'||mode==='bus';
   const nav=navigation(rig,opening);
   function view(next:string){
-    nav.visible(next==='home' && panel.hidden);
+    nav.visible(next==='home' && !!panel.hidden);
     mode=next;keys.clear();car.visible=false;rig.drift=0;
     get('home').hidden=next!=='home';get('tour').hidden=next!=='tour';get('vehicle').hidden=!vehicle();
     if(savedLight&&next!=='tour'){clock.setLight(saved);savedLight=false;}
