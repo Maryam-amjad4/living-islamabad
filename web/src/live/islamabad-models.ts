@@ -95,7 +95,19 @@ export function models(en:Engine){
   const fill=new T.HemisphereLight(0xfff5e8,0xa7bee1,1.6),sun=new T.DirectionalLight(0xffe1b2,2);
   sun.position.set(-100,160,60);en.scene.add(fill,sun);
   const buildings=[mosque(),towers(),petals()];
-  buildings.forEach((g,i)=>{const {x,z}=sites[i];g.position.set(x,en.city.height(x,z),z);en.scene.add(g);g.updateMatrixWorld(true);en.casters.push(...g.children);});
+  // These meshes use standard position attributes. The tile depth shader
+  // expects packed pos4 and construction years, which the landmarks lack.
+  const depth=new T.MeshDepthMaterial({
+    side:T.DoubleSide,colorWrite:false,polygonOffset:true,polygonOffsetFactor:1.6,polygonOffsetUnits:2
+  });
+  buildings.forEach((g,i)=>{
+    const {x,z}=sites[i];
+    g.position.set(x,en.city.height(x,z),z);
+    en.scene.add(g);
+    g.updateMatrixWorld(true);
+    for(const mesh of g.children)mesh.userData.depth=depth;
+    en.casters.push(...g.children);
+  });
   const {box,add,finish}=sculpt();
   box('#169786',1.92,.83,4.44,0,.7);box('#20384b',1.68,.71,2.42,0,1.36,.15);
   box('#30c4aa',1.7,.11,2.28,0,1.73,.15);

@@ -40,7 +40,7 @@ try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanc
 en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.post.dof = pref('dof', true) ? 1 : 0; U.uPlain.value = pref('plain', false) ? 1 : 0;
 // first view: the city's own choice, with a wider one for a phone if it gives one
 const OPENING = String(CITY.id) === 'islamabad'
-  ? { x: toX(73.05000), z: toZ(33.70753), dist: isPhone() ? 1980 : 1570, az: 61, tilt: 21 }
+  ? { x: toX(73.078), z: toZ(33.718), dist: isPhone() ? 3500 : 3100, az: 14, tilt: 26 }
   : isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.open, OPEN_FROM = { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 };
 // shareable camera in the URL hash
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
