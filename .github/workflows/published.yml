@@ -1,0 +1,58 @@
+name: Check published Islamabad
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/published.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.repository == 'Maryam-amjad4/living-islamabad'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CITY: islamabad
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+          const p=await b.newPage({viewport:{width:960,height:600}});
+          const errors=[];
+          p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+          p.on('response',r=>{if(r.status()>=400&&r.url().includes('/city/'))console.log('Missing',r.url())});
+          await p.addInitScript(()=>sessionStorage.setItem('lb.force','1'));
+          p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,1200))});
+          try {
+            await p.goto('https://living-islamabad.pages.dev/',{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>window.lb?.e?.city?.loadedOnce,null,{timeout:150000});
+            await p.waitForSelector('.boot',{state:'detached',timeout:60000});
+            for(const [name,h] of [['live',null],['day',12],['night',21]]){
+              console.log(await p.evaluate(h=>{
+                const {e,clock}=window.lb;
+                e.rig.snap({...e.rig.goal});clock.setLight(h);
+                return [e.city.stats(),e.rig.pose,e.mode,clock.weather(),clock.lightHour()];
+              },h));
+              await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))));
+              await p.screenshot({path:name+'.png',timeout:120000});
+            }
+          } finally {
+            await p.screenshot({path:'end.png',timeout:120000});
+            await b.close();
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published
+          path: '*.png'
+          retention-days: 1
