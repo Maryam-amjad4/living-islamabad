@@ -88,6 +88,13 @@ jobs:
             await p.waitForSelector('.boot',{state:'detached',timeout:60000});
             await p.waitForFunction(()=>!document.querySelector('#isb-preview')?.disabled,null,{timeout:20000});
             await p.waitForFunction(()=>window.lb?.live?.get('weather')?.precipMmH===1,null,{timeout:15000});
+            await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-1570)<2,null,{timeout:120000});
+            for(const [name,h] of [['day',12],['night',21]]){
+              await p.evaluate(h=>window.lb.clock.setLight(h),h);
+              await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))));
+              await p.screenshot({path:name+'.png',timeout:120000});
+            }
+            await p.evaluate(()=>window.lb.clock.setLight(null));
             await p.evaluate(()=>document.querySelector('.status').click());
             await p.waitForSelector('dialog[open]',{timeout:10000});
             await p.evaluate(()=>document.querySelector('#isb-preview').click());
@@ -112,5 +119,5 @@ jobs:
         if: always() && hashFiles('pilot.png') != ''
         with:
           name: islamabad-preview
-          path: pilot.png
+          path: '*.png'
           retention-days: 3

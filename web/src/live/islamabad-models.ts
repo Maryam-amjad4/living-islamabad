@@ -1,3 +1,4 @@
+import { U } from '../engine/env.ts';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {toX,toZ} from '../../../shared/geo.ts';
@@ -58,15 +59,15 @@ function mosque(){
 function towers(){
   const {box,finish}=sculpt();
   box('#b2aa94',174,26,71,0,5);
-  for(let i=0;i<4;i++)box('#366a80',175,2.8,72,0,4+i*4);
+  for(let i=0;i<4;i++)box('#465959',175,2.8,72,0,4+i*4);
   for(let t=-1;t<=1;t++){
     const floors=t===0?35:29;
     for(let j=0;j<floors;j++){
       const u=j/floors,x=t*53+6*Math.sin(u*2.9),z=5*Math.sin(u*2.4),y=19+j*3.5;
-      box('#30526d',40,3.5,33,x,y,z);
-      box('#abccda',42,.56,35,x,y+1.4,z);
+      box('#445858',40,3.5,33,x,y,z);
+      box('#cbbda7',42,.56,35,x,y+1.4,z);
       for(let k=-3;k<=3;k++){
-        box('#86adba',.42,3.5,34,x+k*5,y,z);
+        box('#a29580',.42,3.5,34,x+k*5,y,z);
         if((j*11+k*7+t*3)%5===0)box('#ffd58b',3,1.7,33.2,x+k*5+2,y,z);
       }
     }
@@ -94,7 +95,7 @@ export function models(en:Engine){
   const fill=new T.HemisphereLight(0xfff5e8,0xa7bee1,1.6),sun=new T.DirectionalLight(0xffe1b2,2);
   sun.position.set(-100,160,60);en.scene.add(fill,sun);
   const buildings=[mosque(),towers(),petals()];
-  buildings.forEach((g,i)=>{const {x,z}=sites[i];g.position.set(x,en.city.height(x,z),z);en.scene.add(g);});
+  buildings.forEach((g,i)=>{const {x,z}=sites[i];g.position.set(x,en.city.height(x,z),z);en.scene.add(g);g.updateMatrixWorld(true);en.casters.push(...g.children);});
   const {box,add,finish}=sculpt();
   box('#169786',1.92,.83,4.44,0,.7);box('#20384b',1.68,.71,2.42,0,1.36,.15);
   box('#30c4aa',1.7,.11,2.28,0,1.73,.15);
@@ -104,7 +105,8 @@ export function models(en:Engine){
   }
   const car=finish();car.visible=false;en.scene.add(car);
   en.onFrame.push(()=>{
-    sun.intensity=2.3*(1-en.night);fill.intensity=1.6-en.night;
+    sun.position.copy(U.uSunDir.value).multiplyScalar(160);
+    sun.intensity=2.5*(1-en.night);fill.intensity=1.25-en.night*.96;
     for(const g of buildings){
       g.visible=g.position.distanceToSquared(en.rig.cam.position)<22000**2;
       if(g.visible)for(const m of g.children){
