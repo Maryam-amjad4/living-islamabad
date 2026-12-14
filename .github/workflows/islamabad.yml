@@ -119,11 +119,11 @@ jobs:
             await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-760)<100 && document.querySelector("#journey").shadowRoot.querySelector("progress").value>3,null,{timeout:240000});
             await click('close');
             await p.evaluate(()=>window.lb.clock.setLight(13));
-            for(const [name,x,z,dist,tilt] of [['west',-20000,1954,2300,24],['junction',1760,1190,1450,65],['centaurus',278,-392,950,30],['territory',7900,10100,128000,87]]){
+            for(const [name,x,z,dist,tilt] of [['west',-20000,1954,2300,24],['junction',1760,1190,1450,65],['ramp',1700,1120,660,72],['centaurus',278,-392,950,30],['territory',4600,6700,128000,87]]){
               await p.evaluate(pose=>window.lb.e.rig.snap(pose),{x,z,dist,tilt,az:0});
               await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
               await p.waitForFunction(()=>window.lb.e.city.stats().pending===0,null,{timeout:240000});
-              await p.waitForTimeout(4200);
+              await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
               await p.screenshot({path:name+'.png',timeout:120000});
             }
             await p.setViewportSize({width:390,height:844});

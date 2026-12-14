@@ -114,18 +114,30 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   const boundary=new T.Group();
   en.scene.add(boundary);
+  // Only the territory view is cropped. Keep the extra streets accessible at street scale.
+  const surround=new T.MeshBasicMaterial({color:0x263436,side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true});
   const outline=new T.LineBasicMaterial({color:0xffb849,depthTest:false,transparent:true,opacity:.94,depthWrite:false});
   fetch('/city/ict.json').then(r=>r.json()).then((rings:number[][][])=>{
+    const frame=new T.Shape([[-250000,-250000],[250000,-250000],[250000,250000],[-250000,250000]].map(([x,z])=>new T.Vector2(x,z)));
     for(const ring of rings){
+      frame.holes.push(new T.Path(ring.map(([x,z])=>new T.Vector2(x,z))));
       const points=ring.map(([x,z])=>new T.Vector3(x,en.city.height(x,z)+8,z));
       const line=new T.Line(new T.BufferGeometry().setFromPoints(points),outline);
       line.renderOrder=65;boundary.add(line);
     }
+    const matte=new T.Mesh(new T.ShapeGeometry(frame),surround);
+    matte.rotation.x=Math.PI/2;matte.position.y=540;
+    matte.renderOrder=64;matte.frustumCulled=false;boundary.add(matte);
   }).catch(()=>write('extent','Overview only'));
-  en.onFrame.push(()=>{boundary.visible=!vehicle()&&rig.pose.dist>10500;get('key').hidden=!boundary.visible||!boundary.children.length||!panel.hidden;});
+  en.onFrame.push(()=>{
+    boundary.visible=!vehicle()&&rig.pose.dist>10500;
+    surround.opacity=T.MathUtils.smoothstep(rig.pose.dist,25000,75000);
+    surround.visible=surround.opacity>0;
+    get('key').hidden=!boundary.visible||!boundary.children.length||!panel.hidden;
+  });
   on('extent',()=>{
     exit();
-    rig.flyTo({x:7900,z:10100,az:0,dist:128000,tilt:87},reduce ? .01:3);
+    rig.flyTo({x:4600,z:6700,az:0,dist:128000,tilt:87},reduce ? .01:3);
   });
   on('west',()=>play(4,true));
   on('drone',()=>aerial(540,22,0));on('heli',()=>aerial(2600,38,4));on('top',()=>aerial(11500,89,0));

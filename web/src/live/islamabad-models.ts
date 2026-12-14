@@ -74,9 +74,9 @@ function towers(){
       }
     }
   }
-  const g=finish();g.rotation.y=-.50;
+  const g=finish();g.rotation.y=.49;
   g.scale.set(.74,1,.82);
-  for(const part of g.children)part.position.x-=10;return g;
+  for(const part of g.children)part.position.x-=19;return g;
 }
 function petals(){
   const {add,tube,finish}=sculpt();
