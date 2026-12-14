@@ -66,6 +66,11 @@ for o in fp:
         elif t.get('barrier') or mm: L['barrier'].append((g, t.get('barrier') or mm))
         continue
     if o.is_area():
+        if CITY_ID == 'islamabad' and not o.from_way() and o.orig_id() == 358002:
+            boundary = wkb.loads(fab.create_multipolygon(o), hex=True)
+            print('ICT OSM extent', boundary.bounds, flush=True)
+            L['ict'] = [to_local(boundary).buffer(0)]
+            continue
         nat, mm, lu, b = t.get('natural'), t.get('man_made'), t.get('landuse'), t.get('building')
         want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay', 'groyne') or bool(b) or 'building:part' in t
         cls = None

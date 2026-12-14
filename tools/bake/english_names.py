@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-LETTERS = {'ڈی':'D', 'ای':'E', 'ایف':'F', 'جی':'G', 'ایچ':'H', 'آئی':'I',
+LETTERS = {'بی':'B', 'سی':'C', 'ڈی':'D', 'ای':'E', 'ایف':'F', 'جی':'G', 'ایچ':'H', 'آئی':'I',
            'آئ':'I', 'جے':'J', 'کے':'K', 'ایل':'L', 'ایم':'M'}
 KNOWN = {'اسلام آباد':'Islamabad', 'اسلام آباد':'Islamabad', 'فیصل مسجد':'Faisal Mosque',
          'شاہ فیصل مسجد':'Faisal Mosque', 'بلیو ایریا':'Blue Area', 'دامن کوہ':'Daman-e-Koh'}

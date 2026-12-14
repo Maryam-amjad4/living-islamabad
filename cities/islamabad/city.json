@@ -4,7 +4,7 @@
   "name": "Islamabad",
   "title": "Living Islamabad",
   "region": "Islamabad Capital Territory, Pakistan",
-  "description": "Explore central Islamabad in 3D. Experimental map preview.",
+  "description": "Explore Islamabad in 3D, from B-17 to the Margalla foothills and beyond.",
   "tz": "Asia/Karachi",
   "units": "metric",
   "center": {
@@ -12,10 +12,10 @@
     "lon": 73.047
   },
   "bounds": {
-    "south": 33.658,
-    "west": 72.992,
-    "north": 33.75,
-    "east": 73.102
+    "south": 33.39,
+    "west": 72.78,
+    "north": 33.82,
+    "east": 73.52
   },
   "air": {
     "lat": 33.7,
@@ -47,6 +47,16 @@
         "dist": 11000,
         "az": 0,
         "tilt": 50
+      }
+    ],
+    [
+      "B-17",
+      {
+        "x": -20000,
+        "z": 1954,
+        "dist": 3100,
+        "az": 24,
+        "tilt": 24
       }
     ]
   ],

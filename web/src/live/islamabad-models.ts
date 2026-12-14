@@ -9,6 +9,8 @@ export const sites=[
   {name:'Centaurus',lat:33.70753,lon:73.05000,az:52,dist:970,story:'Three curved towers mark the Blue Area. Follow the long avenues out into the city grid.'},
   {name:'Pakistan Monument',lat:33.69345,lon:73.06831,az:8,dist:410,story:'On the Shakarparian ridge, four large petals and three smaller ones open toward the capital.'},
   {name:'F-9 Park',lat:33.7028,lon:73.0217,az:115,dist:4100,story:'Fatima Jinnah Park occupies an entire sector. Trace its green edges between the surrounding avenues.'},
+  {name:'B-17 · Multi Gardens',lat:33.686377,lon:72.831271,az:27,dist:2900,story:'At the western approach, follow the curve of the streets around the blocks of Multi Gardens.'},
+  {name:'Rawal Lake',lat:33.701,lon:73.128,az:323,dist:6800,story:'Look across the reservoir towards the foothills. The built-up grid gives way to a winding shoreline.'},
   {name:'The capital grid',lat:33.704,lon:73.047,az:10,dist:13500,story:'Look for repeating sectors and diagonal avenues. The hills along the northern edge give Islamabad its bearings.'}
 ].map(p=>({...p,x:toX(p.lon),z:toZ(p.lat)}));
 
@@ -72,7 +74,9 @@ function towers(){
       }
     }
   }
-  const g=finish();g.rotation.y=-.69;return g;
+  const g=finish();g.rotation.y=-.50;
+  g.scale.set(.74,1,.82);
+  for(const part of g.children)part.position.x-=10;return g;
 }
 function petals(){
   const {add,tube,finish}=sculpt();

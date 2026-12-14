@@ -35,6 +35,19 @@ def log(*a): print(f'[{time.time() - t0:6.1f}]', *a, flush=True)
 
 # ------------------------------------------------------------------ inputs
 L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb'))
+ICT = None
+if CITY_ID == 'islamabad':
+    ICT = L['ict'][0]
+    assert 600e6 < ICT.area < 1300e6, ICT.area
+    print('ICT km2 and extent', ICT.area/1e6, ICT.bounds, flush=True)
+    assert box(X0,N0,X1,N1).covers(ICT), 'ICT extends outside frame'
+    # Extra tiles keep the boundary visible. The B-17 neighbourhood straddles the western approach.
+    COVER = ICT.buffer(1700).union(box(-23800,-5500,-15500,1900)).union(box(-6000,-6000,6000,6000))
+    shapely.prepare(COVER)
+    rings = [[[round(x),round(-n)] for x,n in ring.coords]
+             for poly in shapely.get_parts(ICT.simplify(12)) for ring in [poly.exterior,*poly.interiors]]
+    os.makedirs(OUT,exist_ok=True)
+    with open(f'{OUT}/ict.json','w') as f: json.dump(rings,f,separators=(',',':'))
 import duckdb
 con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
@@ -124,7 +137,7 @@ if CITY_ID == 'islamabad':
     # OSM vertices shared by multiple ways are junctions. Do not join grade-separated crossings.
     drive = []
     for line, roadclass, _, width, bridge, _, one_way, _, label, _, _ in ROADS:
-        if roadclass > 5 or bridge: continue
+        if roadclass > 5 or bridge or (ICT is not None and not COVER.covers(line)): continue
         pts = [[round(x,1),round(-y,1)] for x,y in line.coords if X0 < x < X1 and N0 < y < N1]
         if len(pts)>1 and len(pts)==len(line.coords):
             drive.append([label,0 if one_way else round(min(2.2,width*.22),2),pts])
@@ -226,6 +239,10 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
     if s[-1] - s[0] < 8000 and sv[-1] < sv[0]: sv = s * 4 - (s[0] // 8000) * 32000
     N = len(c); w8 = min(255, int(round(w * 4)))
     v = np.empty((2 * N, 4)); v[0::2, :2] = l; v[1::2, :2] = r; v[0::2, 2] = v[1::2, 2] = z; v[0::2, 3] = v[1::2, 3] = sv
+    # Raised bridge decks have an engineered profile. Only drape surface ribbons.
+    draped = CITY_ID == 'islamabad' and cap
+    if draped:
+        v[:,2] = height(v[:,0],v[:,1]) + .08
     at = np.empty((2 * N, 4)); at[:] = [mat, 0, w8, info]; at[0::2, 1] = 0; at[1::2, 1] = 255
     i = np.arange(N - 1) * 2; idx = np.column_stack([i + 1, i + 3, i, i, i + 3, i + 2])
     mesh.add(v, at, idx)
@@ -233,6 +250,7 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
         for e, sg in ((0, -1), (N - 1, 1)):
             dirv = u[0 if e == 0 else -1] * sg; nv = np.array([-dirv[1], dirv[0]]); th = np.linspace(0, math.pi, 5)
             pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, np.full(5, z[e]), np.full(5, sv[e])])
+            if draped: V[:,2] = height(pts[:,0],pts[:,1]) + .08
             ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     if skirt:
@@ -302,7 +320,7 @@ def ground_tile(tx, ty):
     def pieces(k):
         g = ROADS[k][0]
         for p in clip_lines(g, bx.buffer(0.01)):
-            c = densify(shapely.get_coordinates(p)[:, :2], 24); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0
+            c = densify(shapely.get_coordinates(p)[:, :2], 8 if CITY_ID == "islamabad" else 24); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0
     P = {k: list(pieces(k)) for k in surf}
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]
@@ -650,6 +668,8 @@ def run(job):
 if __name__ == '__main__':
     jobs = []
     rng = [(tx, ty) for tx in range(TX0, TX1 + 1) for ty in range(TY0, TY1 + 1)]
+    if ICT is not None:
+        rng = [(x,y) for x,y in rng if COVER.intersects(box(x*TILE,y*TILE,(x+1)*TILE,(y+1)*TILE))]
     if ONLY == 'core': rng = [(x, y) for x, y in rng if -14 <= x <= 14 and -12 <= y <= 12]
     jobs += [('b', *t) for t in rng] + [('g', *t) for t in rng]
     fr = sorted({(math.floor(x / 4), math.floor(y / 4)) for x, y in rng}); jobs += [('f', *t) for t in fr]
@@ -680,6 +700,11 @@ if __name__ == '__main__':
     open(f'{OUT}/height.bin.gz', 'wb').write(gzip.compress(HG16.tobytes(), 6))
     places = [dict(n=n, k=k, x=round(x), y=round(y)) for x, y, k, n, pop in L['place'] if n and k in ('city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet', 'quarter', 'island', 'islet', 'locality', 'square')]
     poi = [dict(n=n, k=f'{k}={v}', x=round(x), y=round(y), a=round(a), w=1 if wd else 0) for x, y, k, v, n, wd, a, oid in L['poi'] if n and X0 < x < X1 and N0 < y < N1]
+    if ICT is not None:
+        places = [p for p in places if COVER.covers(shapely.Point(p['x'],p['y']))]
+        poi = [p for p in poi if COVER.covers(shapely.Point(p['x'],p['y']))]
+        if not any(p['n']=='B-17' for p in places):
+            places.append(dict(n='B-17',k='suburb',x=-20000,y=-1954))
     hd = [dict(n=n, x=round(g.representative_point().x), y=round(g.representative_point().y), a=round(g.area), r=[[round(a), round(b)] for a, b in max(polys(g), key=lambda p: p.area).simplify(12).exterior.coords]) for n, g in HOODS]
     st = {}
     for g, c, m, w, br, ly, one, nl, name, link, _lit in ROADS:

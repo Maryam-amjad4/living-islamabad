@@ -1,3 +1,4 @@
+import * as T from 'three';
 import type { Engine } from '../engine/engine.ts';
 import type { Fleet } from './fleet.ts';
 import type { Clock } from '../ui/clock.ts';
@@ -31,6 +32,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
     <header><div><small id="tag">ISLAMABAD　/　EXPLORE</small><br><strong id="title">See the city</strong></div><button id="close" aria-label="Exit experience">✕</button></header>
     <p id="story"></p>
     <div id="home">
+      <div class="row"><button id="extent">Whole territory</button><button id="west">B-17</button></div>
       <div class="row"><select id="light" aria-label="Tour lighting"><option value="local">Local time</option><option value="day">Daylight</option><option value="gold">Golden hour</option><option value="night">Night</option></select><button class="primary" id="play">Start tour</button></div>
       <div class="row"><button id="drone">Drone</button><button id="heli">Helicopter</button><button id="top">Overhead</button></div>
       <div class="row"><button id="drive" disabled>Drive a car</button><button id="ride">Ride a bus</button></div>
@@ -49,7 +51,12 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   const panel=root.querySelector('section')!,bar=root.querySelector('progress')!;
   const write=(id:string,v:string)=>{if(get(id).textContent!==v)get(id).textContent=v;};
   let driving:ReturnType<typeof streets>|undefined;
-  fetch('/city/streets.json').then(r=>r.json()).then(r=>{driving=streets(r);(get('drive') as HTMLButtonElement).disabled=false;}).catch(()=>write('drive','Roads offline'));
+  let requested=false;
+  function loadRoads(){
+    if(requested)return;
+    requested=true;
+    fetch('/city/streets.json').then(r=>r.json()).then(r=>{driving=streets(r);write('drive','Drive nearby');(get('drive') as HTMLButtonElement).disabled=false;}).catch(()=>{requested=false;write('drive','Roads offline');});
+  }
   let mode='home',index=0,elapsed=0,paused=false,rate=1,auto=true,inside=false,bus='',saved=clock.lightOffset;
   let savedPose={...rig.pose},savedLight=false,lastHud=0;
   const keys=new Set<string>(),rad=Math.PI/180;
@@ -65,10 +72,11 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   function menu(){
     const was=vehicle();
+    loadRoads();
     rail.setAttribute('data-open','');view('home');get('launch').hidden=true;panel.hidden=false;
     if(was)rig.flyTo({...savedPose},reduce ? .01:1.7);
     write('tag','ISLAMABAD　/　EXPLORE');write('title','See the city');
-    write('story','Five stops from the foothills to the city grid. Or step into a car or a scheduled bus.');
+    write('story','Seven stops from Faisal Mosque to B-17 and Rawal Lake. Drive from the nearest available road.');
   }
   function exit(){menu();rail.removeAttribute("data-open");panel.hidden=true;get('launch').hidden=false;}
   on('launch',menu);on('close',exit);on('menu',menu);on('back',menu);
@@ -87,8 +95,8 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   function stop(i:number){
     index=(i+sites.length)%sites.length;elapsed=0;bar.value=0;
     const s=sites[index];
-    rig.flyTo({x:s.x,z:s.z,dist:s.dist*(cam.aspect<1?1.4:1),az:s.az,tilt:index===4?61:30},reduce ? .01:3/rate);
-    write('tag','CITY TOUR　/　0'+(index+1)+' OF 05');write('title',s.name);write('story',s.story);
+    rig.flyTo({x:s.x,z:s.z,dist:s.dist*(cam.aspect<1?1.4:1),az:s.az,tilt:index===sites.length-1?52:index<3?17:24},reduce ? .01:3/rate);
+    write('tag','CITY TOUR　/　0'+(index+1)+' OF 0'+sites.length);write('title',s.name);write('story',s.story);
     write('pause',paused?'Resume':'Pause');
   }
   function play(i:number,single=false){
@@ -103,6 +111,22 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
     const {x,z}=rig.pose;exit();rig.flyTo({x,z,dist,tilt,az:tilt>85?0:rig.pose.az},reduce ? .01:2);
     rig.drift=reduce?0:spin;
   }
+  const boundary=new T.Group();
+  en.scene.add(boundary);
+  const outline=new T.LineBasicMaterial({color:0xffb849,depthTest:false,transparent:true,opacity:.94,depthWrite:false});
+  fetch('/city/ict.json').then(r=>r.json()).then((rings:number[][][])=>{
+    for(const ring of rings){
+      const points=ring.map(([x,z])=>new T.Vector3(x,en.city.height(x,z)+8,z));
+      const line=new T.Line(new T.BufferGeometry().setFromPoints(points),outline);
+      line.renderOrder=65;boundary.add(line);
+    }
+  }).catch(()=>write('extent','Overview only'));
+  en.onFrame.push(()=>{boundary.visible=!vehicle()&&rig.pose.dist>10500;});
+  on('extent',()=>{
+    exit();
+    rig.flyTo({x:7900,z:10100,az:0,dist:128000,tilt:87},reduce ? .01:3);
+  });
+  on('west',()=>play(4,true));
   on('drone',()=>aerial(540,22,0));on('heli',()=>aerial(2600,38,4));on('top',()=>aerial(11500,89,0));
   const buses=()=>[...fleet.tracks.values()].filter(t=>t.kind==='bus'&&t.e.source==='PakBus');
   function choose(){
@@ -120,6 +144,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
     if(ride&&!choose()){
       write('story','No scheduled buses in view. Open the bus count and select the noon preview, then try again.');return;
     }
+    if(!ride)driving?.startNear(rig.pose.x,rig.pose.z);
     savedPose={...rig.pose};rig.follow=null;rig.snap({...rig.pose});view(ride?'bus':'drive');
     inside=ride;auto=true;labels();lastHud=0;
     write('tag',ride?'BUS　/　TIMETABLE ESTIMATE':'CAR　/　SIMULATION');
@@ -128,15 +153,16 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   on('view',()=>{inside=!inside;labels();});
   on('switch',()=>{if(mode==='drive')driving?.reset(true);else choose();});
   on('auto',()=>{auto=!auto;keys.clear();labels();});
-  function press(key:string){keys.add(key);auto=false;labels();}
+  function press(key:string){keys.add(key);if(key==='w'||key==='s')auto=false;labels();}
+  const keyFor=(key:string)=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'} as Record<string,string>)[key]??key.toLowerCase();
   addEventListener('keydown',e=>{
     if(panel.hidden)return;
     if(e.key==='Escape'){exit();return;}
-    const k=e.key.toLowerCase();
+    const k=keyFor(e.key);
     if(mode!=='drive'||!['w','s','a','d'].includes(k)||e.ctrlKey||e.metaKey)return;
     e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)press(k);
   },true);
-  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  addEventListener('keyup',e=>keys.delete(keyFor(e.key)));
   addEventListener('blur',()=>keys.clear());
   root.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(b=>{
     b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.k!);};
@@ -145,13 +171,22 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   en.beforeView=dt=>{
     if(mode==='tour'&&!paused){
       elapsed+=dt*rate;bar.value=elapsed;
-      if(!reduce&&elapsed>3.1)rig.goal.az+=dt*rate*2.3;
+      if(!reduce&&elapsed>3.1){
+        const u=Math.min(1,(elapsed-3.1)/8.9);
+        rig.goal.az+=dt*rate*5*Math.sin(Math.PI*u);
+        rig.goal.dist=sites[index].dist*(cam.aspect<1?1.4:1)*(1-.13*u*u*(3-2*u));
+      }
       if(elapsed>=12){
         if(index<sites.length-1)stop(index+1);
         else{paused=true;write('pause','Resume');write('tag','TOUR COMPLETE');}
       }
     }
-    if(!vehicle())return;
+    if(!vehicle()){
+      const zoom=T.MathUtils.smoothstep(rig.pose.dist,65000,120000);
+      const fov=20+zoom*(Math.max(24,2*Math.atan(.29/cam.aspect)/rad)-20);
+      if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+      return;
+    }
     const ride=mode==='bus';
     let x=0,z=0,yaw=0,title='',hint='';
     if(ride){
