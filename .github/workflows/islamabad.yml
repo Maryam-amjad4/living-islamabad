@@ -103,6 +103,34 @@ jobs:
               await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))));
               await p.screenshot({path:name+'.png',timeout:120000});
             }
+            const pos=()=>p.evaluate(()=>({...window.lb.e.rig.goal}));
+            const start=await pos();
+            if(!await p.locator('#map-navigation').isVisible())throw Error('Missing camera pad');
+            await p.keyboard.press('w');await p.keyboard.press('ArrowRight');
+            await p.keyboard.press('e');await p.keyboard.press('f');await p.keyboard.press('=');
+            const moved=await pos();
+            if(!(moved.x>start.x&&moved.z<start.z&&moved.az>start.az&&moved.tilt<start.tilt&&moved.dist<start.dist))throw Error('Keyboard taps failed');
+            await p.keyboard.down('a');await p.waitForTimeout(900);await p.keyboard.up('a');
+            if((await pos()).x>=moved.x)throw Error('Held key failed');
+            await p.evaluate(()=>{
+              const box=document.createElement('input');document.body.append(box);box.focus();
+            });
+            const before=await pos();await p.keyboard.press('w');
+            if((await pos()).z!==before.z)throw Error('Typing moved map');
+            await p.evaluate(()=>document.activeElement.remove());
+            await p.keyboard.press('Home');
+            if((await pos()).dist!==start.dist)throw Error('Reset failed');
+            await p.evaluate(()=>window.lb.e.rig.snap({...window.lb.e.rig.goal}));
+            await p.mouse.move(450,270);await p.mouse.wheel(0,-220);
+            await p.waitForFunction(()=>window.lb.e.rig.goal.dist<2390);
+            await p.evaluate(()=>{
+              const pad=document.querySelector('#map-navigation').shadowRoot;
+              for(let i=0;i<25;i++)pad.querySelector('[data-key="+"]').click();
+              if(window.lb.e.rig.goal.dist>=220)throw Error('Close zoom failed');
+              pad.querySelector('[data-key="home"]').click();
+              window.lb.e.rig.snap({...window.lb.e.rig.goal});
+            });
+            console.log('Normal camera checks passed');
             await p.evaluate(()=>window.lb.clock.setLight(null));
             await p.evaluate(()=>document.querySelector('.status').click());
             await p.waitForSelector('dialog[open]',{timeout:10000});
@@ -127,6 +155,7 @@ jobs:
               await p.screenshot({path:name+'.png',timeout:120000});
             }
             await p.setViewportSize({width:390,height:844});
+            await p.screenshot({path:'mobile-controls.png',timeout:120000});
             await click('launch');await click('west');
             await p.waitForFunction(()=>window.lb.e.rig.goal.x < -19000);
             await p.evaluate(()=>window.lb.e.rig.snap({...window.lb.e.rig.goal}));

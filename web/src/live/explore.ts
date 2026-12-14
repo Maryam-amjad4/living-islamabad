@@ -1,3 +1,5 @@
+import { navigation } from './navigation.ts';
+import type { Pose } from '../engine/camera.ts';
 import * as T from 'three';
 import type { Engine } from '../engine/engine.ts';
 import type { Fleet } from './fleet.ts';
@@ -6,7 +8,7 @@ import { streets } from './streets.ts';
 import { models, sites } from './islamabad-models.ts';
 import { sunMoon } from '../engine/sky.ts';
 
-export function explore(en:Engine,fleet:Fleet,clock:Clock){
+export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
   const rig=en.rig,cam=rig.cam,car=models(en),rail=document.createElement('div');
   rail.id='journey';
   const root=rail.attachShadow({mode:'open'});
@@ -65,7 +67,9 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   fleet.show=t=>!(mode==='bus'&&inside&&t.e.id===bus)&&show(t);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const vehicle=()=>mode==='drive'||mode==='bus';
+  const nav=navigation(rig,opening);
   function view(next:string){
+    nav.visible(next==='home' && panel.hidden);
     mode=next;keys.clear();car.visible=false;rig.drift=0;
     get('home').hidden=next!=='home';get('tour').hidden=next!=='tour';get('vehicle').hidden=!vehicle();
     if(savedLight&&next!=='tour'){clock.setLight(saved);savedLight=false;}
@@ -73,13 +77,13 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
   }
   function menu(){
     const was=vehicle();
-    loadRoads();
+    nav.visible(false);loadRoads();
     rail.setAttribute('data-open','');view('home');get('launch').hidden=true;panel.hidden=false;
     if(was)rig.flyTo({...savedPose},reduce ? .01:1.7);
     write('tag','ISLAMABAD　/　EXPLORE');write('title','See the city');
     write('story','Seven stops from Faisal Mosque to B-17 and Rawal Lake. Drive from the nearest available road.');
   }
-  function exit(){menu();rail.removeAttribute("data-open");panel.hidden=true;get('launch').hidden=false;}
+  function exit(){menu();rail.removeAttribute("data-open");panel.hidden=true;get('launch').hidden=false;nav.visible(true);}
   on('launch',menu);on('close',exit);on('menu',menu);on('back',menu);
   const oldUser=rig.onUser;
   rig.onUser=()=>{oldUser?.();if(mode==='tour'||vehicle())exit();};
@@ -196,7 +200,8 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock){
     }
     if(!vehicle()){
       const zoom=T.MathUtils.smoothstep(rig.pose.dist,65000,120000);
-      const fov=20+zoom*(Math.max(24,2*Math.atan(.29/cam.aspect)/rad)-20);
+      const near=rig.freeMap?22*(1-T.MathUtils.smoothstep(Math.log(rig.pose.dist),Math.log(32),Math.log(650))):0;
+      const fov=20+near+zoom*(Math.max(24,2*Math.atan(.29/cam.aspect)/rad)-20);
       if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       return;
     }
