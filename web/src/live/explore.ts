@@ -22,7 +22,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
   :host([data-open]){left:16px;transform:none;top:100px}
   @media(max-width:1200px){section{width:300px;padding:12px}.row{gap:4px}button,select{font-size:13px;padding:7px}}
   @media(max-width:800px){
-    :host{top:85px}
+    :host{top:max(128px,calc(env(safe-area-inset-top) + 122px))}
     :host([data-open]){left:50%;transform:translateX(-50%);top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
     section{width:min(360px,94vw);max-height:42dvh;padding:10px 14px}
     strong{font-size:18px}p{margin:4px 0;font-size:12px}.row{margin-top:4px}

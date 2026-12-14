@@ -18,6 +18,11 @@ export function navigation(rig:CameraRig,opening:Pose){
     aside{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);width:min(244px,calc(100vw - 152px));padding:14px;max-height:65dvh;overflow:auto}
     b{color:#b8f1d6}p{margin:5px 0}
     @media(max-width:650px){:host{right:8px}.pad{grid-template-columns:repeat(2,34px)}button{height:36px}}
+    @media(max-width:650px) and (min-height:540px){
+      :host{right:10px;top:max(202px,calc(env(safe-area-inset-top) + 196px));transform:none}
+      .pad{grid-template-columns:repeat(4,36px)}
+      aside{right:0;top:calc(100% + 6px);transform:none;width:min(250px,calc(100vw - 52px));max-height:calc(100dvh - 356px)}
+    }
     @media(max-height:410px){:host{top:57%}button{height:30px}}
   </style>
   <div class="pad"></div>
