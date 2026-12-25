@@ -54,7 +54,7 @@ Boston's shapes come from that city's own 3D model. No open model of Islamabad i
 2. **Height**, the first of these that exists: a recorded height (21 buildings there), a recorded number of floors (116), the satellite estimate (about 71%), then a guess from size, mostly for sheds under 110 m². Against 50 buildings of five or more recorded floors the estimate's middle value was 13% low. `tools/bake/fetch_heights.py` reads it, and `"heights"` in `bake.json` turns it on.
 3. **Everything else is illustrative**: parapets, terraces, porches, stair-heads, tanks, floor slabs, plant rooms, and the dome and minaret on a building named as a mosque. `tools/bake/forms.py` picks them by a fixed hash of the place, so they do not move between bakes. `"forms": "flat-roof"` turns them on. A crowded tile gets fewer of them.
 
-To roll back the look, take `heights` and `forms` out of `cities/islamabad/bake.json` and build again.
+To roll back the look, take `heights` and `forms` out of `cities/islamabad/bake.json`, remove the check for them in `cities/islamabad/package.py`, and build again.
 
 Shadows were missing until December 2026: the engine aimed the sun's camera at sea level, and Islamabad's ground stands about 500 m above it. `web/src/engine/sun.ts` now aims at the ground.
 
