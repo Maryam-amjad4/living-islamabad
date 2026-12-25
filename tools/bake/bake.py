@@ -24,7 +24,8 @@ from geo import *
 from english_names import english
 
 GEO, OUT = sys.argv[1], sys.argv[2]
-# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]]}
+# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]],
+# "heights": "open-buildings-2.5d" (fetch_heights.py), "forms": "flat-roof" (forms.py)}
 BAKE = json.load(open(os.path.join(CITY_DIR, 'bake.json'), encoding='utf8')) if os.path.exists(os.path.join(CITY_DIR, 'bake.json')) else {}
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
 Q = 16.0
@@ -394,7 +395,7 @@ def far_tile(tx, ty):
 
 # ------------------------------------------------------------------ buildings, areas, trees & lights
 LIMIT = box(X0, N0, X1, N1)
-STY = {k: i for i, k in enumerate(['wood', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'industrial', 'civic', 'structure', 'modern'])}
+STY = {k: i for i, k in enumerate(['wood', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'industrial', 'civic', 'structure', 'modern', 'house', 'plaza', 'fitting'])}
 # named areas, drawn by someone local in cities/<id>/areas.geojson (polygons with a "name"). Without the file the
 # 2.5 km about the centre is one area named after the city, so a first bake still has a lit, built-up middle.
 areas_path = os.path.join(CITY_DIR, 'areas.geojson')
@@ -433,6 +434,27 @@ BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg) if len(bg) else np.zeros(0)
 log('overture buildings', len(rows), 'osm buildings', len(OB), 'areas', len(HOODS))
+
+# heights seen by satellite, for buildings nobody has recorded one for (fetch_heights.py)
+SEEN = np.load(GEO + '/ras/bheight.npy', mmap_mode='r') if BAKE.get('heights') else None
+def seen_height(g, x, n):
+    if SEEN is None: return None
+    c = shapely.get_coordinates(g); m = np.array([x, n]); q = np.vstack([m[None], m + (c - m) * .35, m + (c - m) * .7])
+    v = SEEN[np.clip(((q[:, 1] - N0) // 4).astype(int), 0, SEEN.shape[0] - 1), np.clip(((q[:, 0] - X0) // 4).astype(int), 0, SEEN.shape[1] - 1)]
+    h = float(np.percentile(v, 75)) / 2
+    # a shed beside a tower catches the tower's blur, so a small footprint only goes so high
+    return min(h, 3.2 * math.sqrt(g.area)) if h >= 2.5 else None
+FLAT = BAKE.get('forms') == 'flat-roof'
+if FLAT:
+    import forms
+    FRONT = [r[0] for r in ROADS if r[1] <= 6]; FRONT_W = np.array([r[3] / 2 for r in ROADS if r[1] <= 6]); FRONT_T = STRtree(FRONT)
+    def fronts(pts):
+        """For each building: the nearest point of a street within 90 m, and how far off its edge is."""
+        out = {}
+        if not len(FRONT) or not len(pts): return out
+        a, b = FRONT_T.query_nearest(pts, max_distance=90, all_matches=False); ln = shapely.get_coordinates(shapely.shortest_line(pts[a], np.array(FRONT, dtype=object)[b])).reshape(-1, 2, 2)
+        for i, j, q in zip(a, b, ln): out[int(i)] = (q[1], float(np.hypot(*(q[1] - q[0]))) - float(FRONT_W[j]))
+        return out
 
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
@@ -541,7 +563,8 @@ def building_tile(tx, ty):
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
 
     ks = BYT.get((tx, ty), [])
-    for k in ks:
+    if FLAT: P, level, street = forms.Parts(), forms.detail(int((BAREA[ks] > 45).sum())), fronts(shapely.points(cent[ks])) if ks else {}
+    for at, k in enumerate(ks):
         hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = bg[k]; x, n = cent[k]
         if CITY_ID == 'islamabad' and any((x-lx)**2+(n-ln)**2 < r*r for lx,ln,r in ISB_SITES): continue
         if BAREA[k] < 12: continue
@@ -560,6 +583,7 @@ def building_tile(tx, ty):
         h = float(hgt) if (hgt and hgt > 2) else osm_h
         floors = fl or osm_fl
         if h is None and floors: h = float(floors) * 3.2 + 1.2
+        if h is None: h = seen_height(g, x, n)
         hood = hood_at(x, n)
         if h is None:
             if re.search(r'windmill|lighthouse', nm, re.I): h = 21.0
@@ -568,10 +592,11 @@ def building_tile(tx, ty):
             elif bcls in ('hospital', 'university', 'college', 'hotel'): h = 14.0
             elif bcls in ('industrial', 'warehouse', 'retail', 'supermarket', 'commercial'): h = 7.5 if BAREA[k] < 1200 else 9.5
             elif hood in TOWNS and BAREA[k] > 260: h = 9.8
-            elif BAREA[k] < 45: h = 3.4
+            elif BAREA[k] < (45 if SEEN is None else 110): h = 3.4   # too small or low for the satellite to have seen
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
         h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
+        if FLAT: h = float(max(3, round(h)))   # whole metres: finer than the source knows, and floors line up with their windows
         lm = landmark(nm)
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
@@ -579,6 +604,10 @@ def building_tile(tx, ty):
             sty = STY[sty_name]; o = obb(p)
             if o is None: continue
             rec(*p.bounds, z0, z0 + h, nm)
+            if FLAT and not lm:
+                sty = forms.pick_style(h, area, bcls, sub or '', r); toward, room = street.get(at, (None, 0.))
+                if toward is not None: room -= math.sqrt(area) / 2
+                forms.build(B, P, p, o, z0, h, sty, r, level, room, toward, nm, bcls, ox, on); emit_mid(p, z0, z0 + h, sty, r); continue
             pitched = (sty in (0, 1, 3) and area < 500 and o[3] and area / o[3] > 0.58 and 4.0 < h < 14.5 and o[2] > 3.8 and tint == 0)
             if pitched:
                 rise = min(o[2] * .38, h * .38, 3.6) * (0.65 + r * .35); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .65 else min(.28, o[2] / o[1] * .38)
@@ -593,6 +622,7 @@ def building_tile(tx, ty):
                 v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
             emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 
+    if FLAT: P.flush(B, ox, on)
     out = None
     if B.n:
         nl = [''] * (len(names) + 1)
@@ -713,6 +743,6 @@ if __name__ == '__main__':
         if name and c <= 5:
             p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
             if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), city=CITY_ID), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), city=CITY_ID, **({'heights': BAKE['heights']} if BAKE.get('heights') else {})), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

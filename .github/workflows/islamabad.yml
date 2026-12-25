@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/islamabad.yml', 'web/src/live/navigation.ts', 'web/src/live/explore.ts', 'web/src/engine/camera.ts', 'web/src/engine/tiles.ts', 'web/src/engine/codec.ts', 'cities/islamabad/**', 'tools/bake/english_names.py', 'tools/bake/world.sh']
+    paths: ['.github/workflows/islamabad.yml', 'web/src/live/navigation.ts', 'web/src/live/explore.ts', 'web/src/engine/camera.ts', 'web/src/engine/tiles.ts', 'web/src/engine/codec.ts', 'cities/islamabad/**', 'tools/bake/**', 'web/src/engine/buildings.ts', 'web/src/engine/engine.ts', 'web/src/engine/sun.ts']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,7 @@ jobs:
           path: .geo/islamabad/osm/region.osm.pbf
           key: isb-osm-${{ env.WEEK }}
       - run: npm run bake
+      - run: .geo/venv-world/bin/python -m unittest discover -s tools/bake -p 'test_*.py'
       - run: npm run build
       - name: Prepare static output and verify tile references
         run: |

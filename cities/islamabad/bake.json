@@ -1,4 +1,6 @@
 {
   "osm": "https://download.geofabrik.de/asia/pakistan-latest.osm.pbf",
-  "gtfs": []
+  "gtfs": [],
+  "heights": "open-buildings-2.5d",
+  "forms": "flat-roof"
 }

@@ -10,6 +10,8 @@ offered under the [Open Database License 1.0](https://opendatacommons.org/licens
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places
 - [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints outside Boston, coastline
+- [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) (CC BY 4.0): estimated building heights in Islamabad, 2023,
+  averaged over each footprint
 - City of Boston Planning Department (PDDL): 3D building and bridge models, neighborhood boundaries, street lights
 - City of Cambridge GIS: building heights
 - USGS 3D Elevation Program (public domain): terrain, building heights and tree positions from LiDAR
