@@ -24,6 +24,10 @@ for layer, tiles in meta['tiles'].items():
     for x, y, *rest in tiles:
         assert (dest / layer / f'{x}_{y}.bin').read_bytes()[:2] == b'\x1f\x8b', (layer, x, y)
 assert (dest / 'height.bin').stat().st_size
+assert meta['heights'] and 'house' in meta['styles'], 'baked without the satellite heights'
+heavy = max((dest / 'b').iterdir(), key=lambda p: p.stat().st_size)
+print('heaviest building tile', heavy.name, heavy.stat().st_size)
+assert heavy.stat().st_size < 700_000  # a view asks for up to about twenty of these
 page = (root / 'index.html').read_text()
 assert '%PUBLIC_URL%' not in page
 image = re.search(r'property="og:image" content="https://[^/"]+/([^"]+)"', page)

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, depthMaterial } from './buildings.ts';
+import { buildingMaterial, depthFarMaterial, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, unzip, type Sections } from './codec.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
@@ -99,7 +99,7 @@ export class City {
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
       const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
-    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
+    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = depthFarMaterial; (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, terrain??20, 0), R);

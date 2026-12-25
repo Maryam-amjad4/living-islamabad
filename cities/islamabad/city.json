@@ -64,6 +64,21 @@
   ],
   "text": {
     "picture": "Faisal Mosque and the Margalla Hills in the Living Islamabad 3D model",
+    "buildingRest": "Footprint: OpenStreetMap, Google or Microsoft, through Overture Maps. Height: recorded in OpenStreetMap for a few, otherwise estimated from 2023 satellite pictures (Google Open Buildings 2.5D) or from the size of the building. Roof details, terraces and porches are illustrative",
+    "form": "Building outlines are open map data and most heights are satellite estimates. Colors, windows, terraces, porches, water tanks, domes and trees are illustrative.",
+    "credits": [
+      "Map: © ",
+      ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      " and ",
+      ["Overture Maps Foundation", "https://overturemaps.org/"],
+      ", with footprints from Google Open Buildings and Microsoft. Building heights: ",
+      ["Google Open Buildings 2.5D Temporal", "https://sites.research.google/gr/open-buildings/temporal/"],
+      ", ",
+      ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+      ", averaged over each footprint. Terrain: Terrain Tiles (Mapzen, AWS Open Data). Timetables: ",
+      ["PakBus", "https://pakbus.app/data"],
+      "."
+    ],
     "standing": "Independent experimental model. Heights may be estimated. Unsuitable for navigation."
   }
 }

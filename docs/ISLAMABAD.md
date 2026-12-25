@@ -35,6 +35,7 @@ Open [feed samples](https://github.com/Maryam-amjad4/living-islamabad/actions/wo
 |---|---|
 | [Geofabrik Pakistan](https://download.geofabrik.de/asia/pakistan.html) | Credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Preserve ODbL obligations for distributed databases. |
 | [Overture](https://docs.overturemaps.org/attribution/) | Buildings and water. Record release, themes and required source credits. Review applicable licenses before publishing derived files. |
+| [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) | Building heights. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credited in About. Public files, no key, account or quota; 26 pictures cover the map and are read once per build. Modelled from Sentinel-2 pictures of 2023, so newer buildings are missing: an estimate, never a survey. If the files cannot be read after five tries the build stops and the site stays on its last release. |
 | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | Height model. Identify upstream elevation source and include applicable credits before release. |
 | [PakBus](https://pakbus.app/data) | Static data. Credit Pakistan Bus Routes contributors and © OpenStreetMap contributors. Verify the [data license](https://github.com/ShahzebSpeaks/pakistan-bus-routes/blob/main/DATA_LICENSE.md) for each release. |
 | [Open-Meteo](https://open-meteo.com/en/terms) | Non-commercial free service. Attribute model output. A model timestamp is not a sensor measurement. |
@@ -44,6 +45,18 @@ Open [feed samples](https://github.com/Maryam-amjad4/living-islamabad/actions/wo
 | [adsb.lol](https://www.adsb.lol/docs/open-data/api) | Aggregate coverage test only. Zero results cannot establish absence of flights. Leave the layer off pending evidence and license review. |
 
 The upstream MIT license covers code. Data, fonts, imagery and other assets require separate review. Retain the original LICENSE. Exclude unverified feeds, private endpoints and copied landmark assets.
+
+## How the buildings are made
+
+Boston's shapes come from that city's own 3D model. No open model of Islamabad is known, so its buildings are put together from three kinds of information, and only the first two are data:
+
+1. **Outline**, from Overture. In central Islamabad (93,653 outlines, release 2026-12-16.0) 58% come from Google, 31% from Microsoft and 11% from OpenStreetMap.
+2. **Height**, the first of these that exists: a recorded height (21 buildings there), a recorded number of floors (116), the satellite estimate (about 71%), then a guess from size, mostly for sheds under 110 m². Against 50 buildings of five or more recorded floors the estimate's middle value was 13% low. `tools/bake/fetch_heights.py` reads it, and `"heights"` in `bake.json` turns it on.
+3. **Everything else is illustrative**: parapets, terraces, porches, stair-heads, tanks, floor slabs, plant rooms, and the dome and minaret on a building named as a mosque. `tools/bake/forms.py` picks them by a fixed hash of the place, so they do not move between bakes. `"forms": "flat-roof"` turns them on. A crowded tile gets fewer of them.
+
+To roll back the look, take `heights` and `forms` out of `cities/islamabad/bake.json` and build again.
+
+Shadows were missing until December 2026: the engine aimed the sun's camera at sea level, and Islamabad's ground stands about 500 m above it. `web/src/engine/sun.ts` now aims at the ground.
 
 ## Keeping the feeds alive
 

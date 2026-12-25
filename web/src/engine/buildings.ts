@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { COMMON_FRAG, COMMON_VERT, FAR_MASK, U } from './env.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
@@ -8,6 +8,7 @@ void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.93
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
+// flat-roofed cities (tools/bake/forms.py): 10 rendered house 11 plaza 12 fitting, whose tint says slab, tank or dome
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
@@ -26,6 +27,9 @@ void main(){
   else if(st==6){ wall=pick(vec3(.60,.59,.56),vec3(.52,.42,.35),vec3(.66,.64,.60),vec3(.48,.50,.52),r); roof=pick(vec3(.60,.60,.59),vec3(.70,.70,.69),vec3(.50,.50,.50),vec3(.44,.43,.42),r2); fh=4.6; ww=5.5; wf=.4; wfh=.28; }
   else if(st==7){ wall=pick(vec3(.70,.66,.58),vec3(.55,.31,.24),vec3(.64,.62,.58),vec3(.73,.70,.64),r); roof=pick(vec3(.40,.39,.38),vec3(.38,.46,.42),vec3(.45,.43,.41),vec3(.32,.33,.35),r2); fh=3.9; ww=3.; wf=.4; wfh=.56; }
   else if(st==8){ wall=vec3(.62,.60,.57); roof=vec3(.60,.585,.56); wf=0.; }
+  else if(st==10){ wall=pick(vec3(.80,.785,.74),vec3(.77,.71,.60),vec3(.66,.63,.58),vec3(.74,.64,.53),r); wall=mix(wall,pick(vec3(.50,.29,.22),vec3(.58,.50,.42),vec3(.83,.82,.80),vec3(.60,.61,.60),r2),step(.72,r3)); roof=pick(vec3(.58,.56,.52),vec3(.55,.46,.39),vec3(.64,.62,.58),vec3(.49,.48,.46),r2); fh=H/max(1.,floor(H/3.3+.5)); ww=3.5; wf=.46; wfh=.44; }
+  else if(st==11){ wall=pick(vec3(.72,.70,.66),vec3(.62,.59,.54),vec3(.76,.72,.63),vec3(.55,.55,.55),r); wall=mix(wall,vec3(.52,.32,.25),step(.86,r3)); roof=pick(vec3(.55,.54,.51),vec3(.62,.60,.56),vec3(.48,.47,.45),vec3(.57,.50,.44),r2); fh=H/max(1.,floor(H/3.3+.5)); ww=3.3; wf=.66; wfh=.56; glass=.25; }
+  else if(st==12){ wall=roof=tint==11?vec3(.84,.85,.85):tint==12?vec3(.10,.10,.11):tint==13?vec3(.16,.33,.55):tint==14?pick(vec3(.82,.82,.79),vec3(.36,.52,.44),vec3(.80,.77,.68),vec3(.42,.55,.62),r2):vec3(.76,.74,.70); wf=0.; }
   else { wall=pick(vec3(.56,.55,.53),vec3(.64,.60,.55),vec3(.40,.38,.37),vec3(.58,.40,.31),r); roof=vec3(.52,.51,.49); fh=3.4; ww=2.1; wf=.6; wfh=.62; glass=.35; }
   if(tint==2){ wall=vec3(.13,.21,.30); fh=3.8; ww=1.5; wf=.97; wfh=.9; glass=1.; }
   if(tint==9){ wall=vec3(.84,.84,.82); roof=vec3(.80,.80,.78); }
@@ -39,15 +43,19 @@ void main(){
     float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
     float win=0., lum=0., id=0.; float top=step(v,H-.5);
     if(wf>.01&&v>0.){
-      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
+      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; bool shop=st==11&&ce.y<.5&&H>5.; if(shop){ wf=.9; wfh=.7; } float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
       float wx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), wy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04)); if(st==5&&r2<.4) wx=1.; if(st==4&&r2>.6) wx=1.;
       ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
       win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,floor(th*20.)));
+      float jamb=0.; if(st>9&&px<.3){ vec3 T=V-N*dot(V,N); vec2 q=fr+.24*vec2(dot(T.xz,tq)/ww,T.y/fh)/max(dot(V,N),.3)*vec2(-1.,-1.); float iw=smoothstep(wf*.5+ax,wf*.5,abs(q.x))*smoothstep(wfh*.5+ay,wfh*.5,abs(q.y-.04)); jamb=win*(1.-iw)*smoothstep(.3,.12,px)*lod;
+        float bar=smoothstep(.035/ww*3.+ax,.035/ww*3.*.4,min(abs(q.x),abs(abs(q.x)-wf*.5)))*smoothstep(.16,.06,px); win*=1.-jamb; win*=1.-.75*bar; }
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3); alb=mix(alb,mix(gl,wall*.55,glass*.35),win*(.86));
+      alb=mix(alb,wall*.62,jamb);
+      if(shop&&px<.8){ float sg=smoothstep(.86,.88,fr.y+.5)*(1.-smoothstep(.985,1.,fr.y+.5)); vec3 sc=pick(vec3(.55,.13,.11),vec3(.12,.27,.44),vec3(.15,.36,.24),vec3(.72,.52,.16),h21(vec2(floor(u/7.),r*71.))); alb=mix(alb,mix(sc,wall,.25),sg*smoothstep(.8,.3,px)); emit+=sc*sg*uLamps*.5; }
       if(st!=5&&px<.45&&lod>.5) alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
       float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
-      bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
+      bool office=H>42.||(st==11&&r2>.4)||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
       float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
       vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),step(.62,h21(vec2(ce.y*.37,r*71.)))*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
@@ -55,7 +63,7 @@ void main(){
       float L=mix(mix(oc*(.25+1.3*blk*blk),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*uLamps*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
       float floorLine=smoothstep(.06,.0,abs(fract(fv)-.02))*lod; if(st==4||st==3||st==9) alb*=1.-.1*floorLine;
       ${'' /* ground-floor glow for shops */}
-      if((st==1||st==3||st==9||st==5)&&v<4.&&r3>.45) emit+=vec3(1.,.78,.5)*uLamps*.3*smoothstep(.2,1.,v)*(h21(vec2(floor(u/7.),r*31.))>.45?1.:.1)*(1.-smoothstep(1.5,6.,px)*.6);
+      if((st==1||st==3||st==9||st==5||st==11)&&v<4.&&r3>.45) emit+=vec3(1.,.78,.5)*uLamps*.3*smoothstep(.2,1.,v)*(h21(vec2(floor(u/7.),r*31.))>.45?1.:.1)*(1.-smoothstep(1.5,6.,px)*.6);
       spec=win*(.35+glass*.5);
     }
     if(st==0&&px<.25) alb*=.95+.07*step(.5,fract(v*4.));
@@ -82,8 +90,12 @@ export function buildingMaterial(far: boolean) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
-/** Depth-only material used by the shadow pass for static meshes. */
-export const depthMaterial = new THREE.ShaderMaterial({
-  uniforms: { uYear: U.uYear }, vertexShader: 'attribute vec4 pos4; attribute vec4 yr4; uniform float uYear; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+const depthOnly = (far: boolean) => new THREE.ShaderMaterial({
+  uniforms: { uYear: U.uYear, uMaskLo: { value: 0 } }, vertexShader: 'attribute vec4 pos4; attribute vec4 yr4; uniform float uYear; varying vec2 vL; void main(){ vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }',
+  fragmentShader: far ? `varying vec2 vL; uniform float uMaskLo; ${FAR_MASK} void main(){ if(farMasked(vL,uMaskLo)) discard; }` : 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
+/** Depth-only material used by the shadow pass for static meshes. */
+export const depthMaterial = depthOnly(false);
+/** The same for the simplified distant buildings, which cast nothing where a nearer level already stands in for them. */
+export const depthFarMaterial = depthOnly(true);

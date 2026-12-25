@@ -68,6 +68,8 @@ Three optional files make the bake better. Add them when you want to, and bake a
 |---|---|
 | `bake.json` → `"gtfs": [addresses]` | Transit lines drawn on the map, from each agency's static GTFS zip. Vehicles then follow them. |
 | `bake.json` → `"landmarks": [[regex, style, tint]]` | Materials for named buildings. Styles: wood, brick, brownstone, stone, concrete, glass, industrial, civic, structure, modern. |
+| `bake.json` → `"heights": "open-buildings-2.5d"` | Estimated building heights from satellite pictures, for Africa, South and South-East Asia, Latin America and the Caribbean. Credit Google Open Buildings 2.5D Temporal (CC BY 4.0) in `city.json` → `text.credits`. |
+| `bake.json` → `"forms": "flat-roof"` | Flat concrete roofs with parapets, terraces and water tanks in place of pitched ones. The details are illustrative: say so in `text.form`. |
 | `areas.geojson` | Named neighborhoods as polygons with a `name`. They label the map and mark where streets are lit and built up. `bake.json` → `"dense"` can limit that to some of them. Without the file, the 2.5 km about the centre is one area named after the city. |
 
 A place with an official 3D model or LiDAR can have its own recipe instead, as `cities/<id>/bake.sh`; Boston's is the example.
