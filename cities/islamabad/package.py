@@ -10,6 +10,7 @@ for p in src.rglob('*'):
     if p.is_file():
         out = dest / p.relative_to(src)
         out.parent.mkdir(exist_ok=True, parents=True)
+        if p.suffix == '.gz' and p.with_suffix('').exists(): continue  # meta.json.gz beside meta.json: the plain one is served
         if p.suffix == '.gz':
             data = p.read_bytes()
             assert gzip.decompress(data), p
