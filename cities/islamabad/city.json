@@ -7,6 +7,8 @@
   "description": "Explore Islamabad in 3D, from B-17 to the Margalla foothills and beyond.",
   "tz": "Asia/Karachi",
   "units": "metric",
+  "serverless": true,
+  "home": "https://living-islamabad.pages.dev",
   "center": {
     "lat": 33.704,
     "lon": 73.047
@@ -61,6 +63,7 @@
     ]
   ],
   "text": {
+    "picture": "Faisal Mosque and the Margalla Hills in the Living Islamabad 3D model",
     "standing": "Independent experimental model. Heights may be estimated. Unsuitable for navigation."
   }
 }

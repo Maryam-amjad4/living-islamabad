@@ -15,7 +15,8 @@ Open [feed samples](https://github.com/Maryam-amjad4/living-islamabad/actions/wo
 | Standard GitHub-hosted Ubuntu runner, public repository | No laptop or persistent VM | Log duration, output size and failures. Do not enable larger runners. |
 | Build with CITY=islamabad | The upstream default remains Boston | Require the Islamabad metadata ID and title. |
 | Separate static geometry from optional observations | The upstream Node server has SQLite, event streams and image proxy routes | Serve from a plain static host with no API routes. Check missing requests and offline controls. |
-| Unpack gzip assets during packaging | The original server adds Content-Encoding dynamically | Compare manifest entries to files and check decoded size. |
+| Ship geometry gzipped and open it in the page | Cloudflare does not compress binary files, so unpacked tiles were sent at five to eight times the size | `cities/islamabad/package.py` checks every listed tile is present and gzipped. `unzip` in `web/src/engine/codec.ts` also accepts files a server has already opened. |
+| Publish the timetable weekly as a release file | PakBus publishes about a month of service at a time. A release needs no deploy key and no map rebuild | `islamabad-timetable.yml` fails, and GitHub emails the maintainer, when fewer than 14 days or 300 trips remain. The built-in timetable stays as the fallback. |
 | Cloudflare Pages Free target | Keep map requests separate from function quotas | Reject 18,000+ files or any file at least 20 MiB. Preserve the last good release. |
 | Optional Worker and KV | Share one snapshot per observation cycle | Measure CPU and quota usage before enabling. Keep the map usable if storage or requests fail. |
 
@@ -37,11 +38,20 @@ Open [feed samples](https://github.com/Maryam-amjad4/living-islamabad/actions/wo
 | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | Height model. Identify upstream elevation source and include applicable credits before release. |
 | [PakBus](https://pakbus.app/data) | Static data. Credit Pakistan Bus Routes contributors and © OpenStreetMap contributors. Verify the [data license](https://github.com/ShahzebSpeaks/pakistan-bus-routes/blob/main/DATA_LICENSE.md) for each release. |
 | [Open-Meteo](https://open-meteo.com/en/terms) | Non-commercial free service. Attribute model output. A model timestamp is not a sensor measurement. |
+| [MET Norway](https://api.met.no/doc/TermsOfService) | Second weather source, asked only by the edge function when Open-Meteo refuses. CC BY 4.0, credited in the conditions panel. Identify the client and keep each forecast at least three hours outside the Nordic region. Each hour keeps its own valid time and issue time. |
 | [Aviation Weather](https://aviationweather.gov/data/api/) | OPIS airport observations only. Display separately from city estimates. |
 | [OpenAQ F-7](https://explore.openaq.org/locations/4515644) | Optional. Requires a free API key stored server-side and sensor attribution. Never extrapolate a single station to every sector. |
 | [adsb.lol](https://www.adsb.lol/docs/open-data/api) | Aggregate coverage test only. Zero results cannot establish absence of flights. Leave the layer off pending evidence and license review. |
 
 The upstream MIT license covers code. Data, fonts, imagery and other assets require separate review. Retain the original LICENSE. Exclude unverified feeds, private endpoints and copied landmark assets.
+
+## Keeping the feeds alive
+
+The edge function runs on Cloudflare, not Node: `fetch` there refuses `redirect: 'error'`, which kept `/api/weather` offline until December 2026. Open-Meteo counts free requests by address, and Cloudflare's outgoing addresses are shared with other sites. A refusal pauses it for an hour and MET Norway answers instead. If both fail the page asks Open-Meteo from the visitor's own address, then reports the weather as offline.
+
+[Timetable runs](https://github.com/Maryam-amjad4/living-islamabad/actions/workflows/islamabad-timetable.yml) are scheduled for Mondays at 02:43 PKT, on main only. Run one by hand after the first merge to create the release. GitHub can switch scheduled workflows off after 60 days without repository activity; re-enable it from the same page. To stop the refresh, disable the workflow. To roll back, delete the `islamabad-timetable` release: the page returns to the timetable in its build.
+
+The picture for shared links, `cities/islamabad/static/media/social.jpg`, is a capture of the map itself. Retake it when the opening view changes.
 
 ## Maintenance rules
 

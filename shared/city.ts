@@ -77,6 +77,8 @@ export interface City {
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
   };
+  /** true when the city is published as plain files: no event stream, history or optional baked layers to ask for */
+  serverless?: boolean;
   /** where the code is, for the About panel */
   repo?: string;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
@@ -141,6 +143,7 @@ export function check(c: any, id: string): City {
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
+  if (c.serverless !== undefined && typeof c.serverless !== 'boolean') bad('"serverless" is true or false');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;

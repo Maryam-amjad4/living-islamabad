@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/islamabad.yml', 'web/src/live/navigation.ts', 'web/src/live/explore.ts', 'web/src/engine/camera.ts', 'cities/islamabad/**', 'tools/bake/english_names.py', 'tools/bake/world.sh']
+    paths: ['.github/workflows/islamabad.yml', 'web/src/live/navigation.ts', 'web/src/live/explore.ts', 'web/src/engine/camera.ts', 'web/src/engine/tiles.ts', 'web/src/engine/codec.ts', 'cities/islamabad/**', 'tools/bake/english_names.py', 'tools/bake/world.sh']
 permissions:
   contents: read
 jobs:
@@ -35,29 +35,13 @@ jobs:
       - run: npm run build
       - name: Prepare static output and verify tile references
         run: |
+          python3 cities/islamabad/package.py
           python3 - <<'PY'
           from pathlib import Path
-          import json,gzip
-          root=Path('dist')
-          src=Path('web/public/city')
-          dest=root/'city'
-          for p in src.rglob('*'):
-              if p.is_file():
-                  out=dest/p.relative_to(src)
-                  out.parent.mkdir(exist_ok=True,parents=True)
-                  if p.suffix=='.gz':
-                      out.with_suffix('').write_bytes(gzip.decompress(p.read_bytes()))
-                  else:
-                      out.write_bytes(p.read_bytes())
+          import json,re
+          dest=Path('dist/city')
           meta=json.loads((dest/'meta.json').read_text())
-          assert meta['city']=='islamabad' and meta['tiles']['b'] and meta['tiles']['g']
-          for layer,tiles in meta['tiles'].items():
-              print(layer,len(tiles))
-              for x,y,*rest in tiles:
-                  assert (dest/layer/f'{x}_{y}.bin').stat().st_size>0
-          assert (dest/'height.bin').stat().st_size and (root/'index.html').exists()
           labels=json.loads((dest/'places.json').read_text())
-          import re
           names=[p['n'] for p in labels['places']]
           print('Label count',len(names))
           assert 'B-17' in names and json.loads((dest/'ict.json').read_text())
@@ -67,10 +51,6 @@ jobs:
               for row in rows:
                   assert not re.search(r'[\u0600-\u06ff]',json.dumps(row,ensure_ascii=False)), (group,row)
           assert any(re.search(r'[FG]-[56]',n) for n in names)
-          files=[p for p in root.rglob('*') if p.is_file()]
-          largest=max(files,key=lambda p:p.stat().st_size)
-          print(len(files),sum(p.stat().st_size for p in files),largest,largest.stat().st_size)
-          assert len(files)<18000 and largest.stat().st_size<20*1024**2
           PY
       - run: npx playwright install chromium
       - name: Render on a plain HTTP server without live services
@@ -95,7 +75,7 @@ jobs:
             await p.waitForFunction(()=>window.lb?.live?.get('weather')?.precipMmH===1,null,{timeout:90000});
             await p.evaluate(()=>{
               const rig=window.lb.e.rig;
-              if(rig.goal.dist!==2390)throw Error('Opening goal '+rig.goal.dist);
+              if(rig.goal.dist!==1350)throw Error('Opening goal '+rig.goal.dist);
               rig.snap({...rig.goal});
             });
             for(const [name,h] of [['day',12],['night',21]]){
@@ -122,7 +102,7 @@ jobs:
             if((await pos()).dist!==start.dist)throw Error('Reset failed');
             await p.evaluate(()=>window.lb.e.rig.snap({...window.lb.e.rig.goal}));
             await p.mouse.move(450,270);await p.mouse.wheel(0,-220);
-            await p.waitForFunction(()=>window.lb.e.rig.goal.dist<2390);
+            await p.waitForFunction(()=>window.lb.e.rig.goal.dist<1350);
             await p.evaluate(()=>{
               const pad=document.querySelector('#map-navigation').shadowRoot;
               for(let i=0;i<25;i++)pad.querySelector('[data-key="+"]').click();
@@ -138,11 +118,10 @@ jobs:
             await p.waitForFunction(()=>window.lb.fleet.tracks.size>0,null,{timeout:20000});
             console.log('Noon scheduled buses',await p.evaluate(()=>window.lb.fleet.tracks.size));
             await p.evaluate(()=>document.querySelector('#journey').shadowRoot.getElementById('launch').click());
-            await p.waitForFunction(()=>document.querySelector('#journey')?.shadowRoot?.getElementById('drive')?.disabled===false);
             const click=id=>p.evaluate(id=>document.querySelector('#journey').shadowRoot.getElementById(id).click(),id);
             const fov=n=>p.waitForFunction(n=>window.lb.e.rig.cam.fov===n,n,{timeout:60000});
             await click('ride');await fov(69);await click('view');await fov(53);await click('back');
-            await click('drive');await fov(53);await p.keyboard.press('w');await click('view');await fov(69);
+            await click('drive');await p.waitForFunction(()=>!document.querySelector('#journey').shadowRoot.getElementById('vehicle').hidden,null,{timeout:60000});await fov(53);await p.keyboard.press('w');await click('view');await fov(69);
             await click('back');await click('play');await fov(20);await click('pause');await click('next');await click('replay');
             await p.waitForFunction(()=>Math.abs(window.lb.e.rig.pose.dist-760)<100 && document.querySelector("#journey").shadowRoot.querySelector("progress").value>3,null,{timeout:240000});
             await click('close');

@@ -1,0 +1,46 @@
+name: Islamabad timetable
+# PakBus publishes about a month of service at a time. This keeps the buses running between map builds:
+# the checked timetable goes to one release, and functions/api/buses.js serves it.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 21 * * 0'
+permissions:
+  contents: read
+concurrency:
+  group: islamabad-timetable
+jobs:
+  refresh:
+    if: github.repository == 'Maryam-amjad4/living-islamabad'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check the timetable
+        run: |
+          python3 cities/islamabad/schedule.py islamabad-buses.json
+          python3 - <<'PY'
+          import datetime as dt,json,os
+          book=json.load(open('islamabad-buses.json'))
+          today=dt.datetime.now(dt.timezone(dt.timedelta(hours=5))).date()
+          left=(dt.date.fromisoformat(book['end'])-today).days
+          size=os.path.getsize('islamabad-buses.json')
+          print(len(book['trips']),'trips through',book['end'],left,'days left',size,'bytes')
+          # A failed run is the warning: GitHub emails the maintainer while the old timetable still has time to run.
+          assert len(book['trips'])>=300, 'Too few trips to publish'
+          assert left>=14, 'PakBus has not extended its timetable'
+          assert size<5000000
+          PY
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view islamabad-timetable >/dev/null 2>&1 || gh release create islamabad-timetable --latest=false \
+            --title 'Islamabad timetable' \
+            --notes 'Scheduled bus service for the map, rebuilt weekly. Not live positions. Data: Pakistan Bus Routes contributors (https://pakbus.app/data) and © OpenStreetMap contributors, ODbL 1.0.'
+          gh release upload islamabad-timetable islamabad-buses.json --clobber
