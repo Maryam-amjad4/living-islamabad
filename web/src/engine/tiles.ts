@@ -3,7 +3,7 @@ import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
-import { decodeHeight, type Sections } from './codec.ts';
+import { decodeHeight, unzip, type Sections } from './codec.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 
 export interface CityMeta {
@@ -50,13 +50,14 @@ export class City {
     this.meta = await (await fetch('/city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain');
-    const m = this.meta, h = decodeHeight(await (await fetch('/city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
+    const m = this.meta, h = decodeHeight(await unzip(await (await fetch('/city/height.bin?v=' + this.version)).arrayBuffer()), m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
     const t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     U.uHeight.value = t; const z0 = -(m.gn0 + (m.gh - 1) * m.cell); U.uHeightBox.value.set(m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell);
-    try {
-      const b = await (await fetch('/city/shore.bin?v=' + this.version)).arrayBuffer(), dv = new Float32Array(b, 0, 6), [x, z, w, hh, nw, nh] = dv; this.shoreData = new Uint8Array(b, 24); this.shoreBox = [x, z, w, hh, nw, nh];
+    // Only the open sea reads the shore raster, and Islamabad has none.
+    if (m.city !== 'islamabad') try {
+      const b = await unzip(await (await fetch('/city/shore.bin?v=' + this.version)).arrayBuffer()), dv = new Float32Array(b, 0, 6), [x, z, w, hh, nw, nh] = dv; this.shoreData = new Uint8Array(b, 24); this.shoreBox = [x, z, w, hh, nw, nh];
       const st = new THREE.DataTexture(new Uint8Array(b, 24), nw, nh, THREE.RedFormat); st.minFilter = st.magFilter = THREE.LinearFilter; st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true;
       shore.uShore.value = st; shore.uShoreBox.value.set(x, z, w, hh);
     } catch { /* sea still renders, without depth tint */ }

@@ -38,7 +38,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
       <div class="row"><button id="extent">Whole territory</button><button id="west">B-17</button></div>
       <div class="row"><select id="light" aria-label="Tour lighting"><option value="local">Local time</option><option value="day">Daylight</option><option value="gold">Golden hour</option><option value="night">Night</option></select><button class="primary" id="play">Start tour</button></div>
       <div class="row"><button id="drone">Drone</button><button id="heli">Helicopter</button><button id="top">Overhead</button></div>
-      <div class="row"><button id="drive" disabled>Drive a car</button><button id="ride">Ride a bus</button></div>
+      <div class="row"><button id="drive">Drive a car</button><button id="ride">Ride a bus</button></div>
       <div class="row"><select id="site" aria-label="Landmark">${sites.map((s,i)=>'<option value="'+i+'">'+s.name+'</option>').join('')}</select><button id="visit">Visit</button></div>
     </div>
     <div id="tour" hidden><progress max="12" value="0"></progress>
@@ -54,11 +54,18 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
   const panel=root.querySelector('section')!,bar=root.querySelector('progress')!;
   const write=(id:string,v:string)=>{if(get(id).textContent!==v)get(id).textContent=v;};
   let driving:ReturnType<typeof streets>|undefined;
-  let requested=false;
-  function loadRoads(){
-    if(requested)return;
-    requested=true;
-    fetch('/city/streets.json').then(r=>r.json()).then(r=>{driving=streets(r);write('drive','Drive nearby');(get('drive') as HTMLButtonElement).disabled=false;}).catch(()=>{requested=false;write('drive','Roads offline');});
+  // The road network is about 2 MB, so it waits for someone who wants to drive.
+  let loading=false;
+  async function drive(){
+    if(loading)return;
+    if(!driving){
+      loading=true;write('drive','Loading roads…');
+      try{const r=await fetch('/city/streets.json');if(!r.ok)throw Error();driving=streets(await r.json());write('drive','Drive a car');}
+      catch{write('drive','Roads offline · retry');return;}
+      finally{loading=false;}
+      if(mode!=='home'||panel.hidden)return;
+    }
+    board(false);
   }
   let mode='home',index=0,elapsed=0,paused=false,rate=1,auto=true,inside=false,bus='',saved=clock.lightOffset;
   let savedPose={...rig.pose},savedLight=false,lastHud=0;
@@ -77,7 +84,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
   }
   function menu(){
     const was=vehicle();
-    nav.visible(false);loadRoads();
+    nav.visible(false);
     rail.setAttribute('data-open','');view('home');get('launch').hidden=true;panel.hidden=false;
     if(was)rig.flyTo({...savedPose},reduce ? .01:1.7);
     write('tag','ISLAMABAD　/　EXPLORE');write('title','See the city');
@@ -166,7 +173,7 @@ export function explore(en:Engine,fleet:Fleet,clock:Clock,opening:Pose){
     inside=ride;auto=true;labels();lastHud=0;
     write('tag',ride?'BUS　/　TIMETABLE ESTIMATE':'CAR　/　SIMULATION');
   }
-  on('drive',()=>board(false));on('ride',()=>board(true));
+  on('drive',()=>void drive());on('ride',()=>board(true));
   on('view',()=>{inside=!inside;labels();});
   on('switch',()=>{if(mode==='drive')driving?.reset(true);else choose();});
   on('auto',()=>{auto=!auto;keys.clear();labels();});

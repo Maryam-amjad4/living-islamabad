@@ -4,10 +4,8 @@ import type { Fleet } from './fleet.ts';
 import type { Clock } from '../ui/clock.ts';
 import type { Entity } from '../../../shared/model.ts';
 import { sunMoon } from '../engine/sky.ts';
+import { validBook, daysLeft, expiry, type Book, type Path } from './timetable.ts';
 
-type Segment = [number,number,number,number,number,number];
-type Path = [number,number,number][];
-type Book = {days:Record<string,string[]>;trips:[string,string,string,Segment[]][];paths:Record<string,Path>;end:string;bounds:{north:number;south:number;east:number;west:number}};
 const local=(t:number)=>new Date(t+18000000).toISOString();
 const time=(t:number)=>local(t).slice(11,16);
 const dayMs=86400000;
@@ -25,7 +23,7 @@ export function startIslamabad(live:Live,fleet:Fleet,clock:Clock) {
   dialog.innerHTML=`<form method="dialog"><button style="float:right" aria-label="Close">✕</button></form>
     <strong style="font-size:20px">Islamabad today</strong><p></p><p></p><p></p>
     <button type="button" id="isb-preview"></button>
-    <div style="margin-top:16px;font-size:12px">Weather model by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><br>
+    <div style="margin-top:16px;font-size:12px">Weather models by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> and <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> · CC BY 4.0<br>
     <a href="https://pakbus.app/data" target="_blank" rel="noopener">Pakistan Bus Routes contributors</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · ODbL</div>`;
   dialog.querySelectorAll('button').forEach(b=>b.style.cssText+=';cursor:pointer;background:#bcf4dd;color:#102332;padding:8px 13px;border:0;border-radius:9px;font:inherit');
   dialog.querySelectorAll('a').forEach(a=>a.style.color='#bcf4dd');
@@ -45,12 +43,19 @@ export function startIslamabad(live:Live,fleet:Fleet,clock:Clock) {
     else {savedLight=clock.lightOffset;previewAt=Date.now();clock.setLight(12);}
     dropAll();tick();dialog.close();
   };
-  fetch('/city/islamabad-buses.json').then(async r=>{
-    if(!r.ok) throw Error();
+  async function timetable(url:string){
+    const r=await fetch(url);
+    if(!r.ok)throw Error();
     const data=await r.json();
-    if(!data.trips?.length) throw Error();
-    book=data;tick();
-  }).catch(()=>{unavailable=true;});
+    if(!validBook(data))throw Error();
+    if(!book||data.end>book.end){dropAll();book=data;}
+  }
+  // The build carries a timetable. A newer one is published weekly, and is asked for once the built one has three weeks or less to run.
+  void (async()=>{
+    await timetable('/city/islamabad-buses.json').catch(()=>{});
+    if(!book||daysLeft(local(Date.now()).slice(0,10),book.end)<=21)await timetable('/api/buses').catch(()=>{});
+    unavailable=!book;tick();
+  })();
   let due=0;
   async function refresh(){
     if(document.hidden || Date.now()<due)return;
@@ -68,7 +73,7 @@ export function startIslamabad(live:Live,fleet:Fleet,clock:Clock) {
       const snapshot=await read('/api/weather').catch(()=>null);
       const w=snapshot?.t ? snapshot : normalize(await read(provider));
       if(![w.t,w.tempC,w.windMps,w.cloud,w.precipMmH].every(Number.isFinite)||Math.abs(Date.now()-w.t)>5400000)throw Error();
-      live.env.set('weather',{key:'weather',value:w,t:w.t,basis:'estimated',source:'Open-Meteo'});
+      live.env.set('weather',{key:'weather',value:w,t:w.t,basis:'estimated',source:w.source??'Open-Meteo'});
       live.onEnv.forEach(fn=>fn('weather'));
     } catch {due=Date.now()+900000;}
   }
@@ -114,11 +119,11 @@ export function startIslamabad(live:Live,fleet:Fleet,clock:Clock) {
     for(const id of stale){tracked.delete(id);live.entities.delete(id);fleet.drop(id);}
     if(now-(live.env.get('weather')?.t??now)>5400000)live.env.delete('weather');
     const w=live.get('weather');
-    const label=!book?(unavailable?'Schedule unavailable':'Loading timetable'):day>book.end?'Schedule expired':active+' scheduled bus'+(active===1?'':'es');
+    const label=!book?(unavailable?'Schedule unavailable':'Loading timetable'):day>book.end?expiry(day,book.end):active+' scheduled bus'+(active===1?'':'es');
     status.textContent=(previewAt?'Noon preview · ':w?'Model '+time(w.t)+' · ':'Weather offline · ')+label;
     sun.textContent=solar+(previewAt?' · Preview '+time(when):clock.lightOffset!=null?' · Custom light':' · Local light');
-    conditions.textContent=w?w.tempC+' °C · '+w.wx+' · '+Math.round(w.cloud*100)+'% cloud · '+Math.round(w.windMps*3.6)+' km/h wind. Model time '+time(w.t)+' PKT.':'Weather unavailable. Lighting still follows the city clock.';
-    service.textContent=label+'. Positions are timetable estimates, not GPS.'+(book?' Schedule through '+book.end+'.':'')+(previewAt?' Preview uses current weather.':'');
+    conditions.textContent=w?w.tempC+' °C · '+w.wx+' · '+Math.round(w.cloud*100)+'% cloud · '+Math.round(w.windMps*3.6)+' km/h wind. '+(w.source??'Open-Meteo')+(w.issued?' forecast for '+time(w.t)+', issued '+time(w.issued):' model time '+time(w.t))+' PKT.':'Weather unavailable. Lighting still follows the city clock.';
+    service.textContent=label+'. Positions are timetable estimates, not GPS.'+(book?' Schedule through '+book.end+'.'+(day<=book.end&&expiry(day,book.end)?' '+expiry(day,book.end)+'.':''):'')+(previewAt?' Preview uses current weather.':'');
     preview.disabled=!book||day>book.end||!clock.isLive;
     preview.textContent=previewAt?'Return to current time':'Preview noon buses & light';
   }

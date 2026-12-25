@@ -18,3 +18,12 @@ export function decodeHeight(buf: ArrayBuffer, w: number, h: number): Int16Array
   const src = new Uint8Array(buf); if (new DataView(buf).getUint32(0) !== 0x4c424832) return new Int16Array(buf); // "LBH2"
   const d = unI2(src, 4, w * h, 1); for (let r = 0; r < h; r++) { let v = 0; for (let i = r * w, e = i + w; i < e; i++) { v = (v + d[i]) | 0; d[i] = v; } } return d;
 }
+/**
+ * A plain file host sends the baked files as they are on disk, still gzipped. A server that sets Content-Encoding has
+ * already had them opened by the browser. The first two bytes tell which.
+ */
+export async function unzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  const b = new Uint8Array(buf); if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  if (typeof DecompressionStream === 'function') return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const { gunzipSync } = await import('three/addons/libs/fflate.module.js'); return gunzipSync(b).slice().buffer as ArrayBuffer;
+}
