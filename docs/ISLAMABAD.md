@@ -58,6 +58,8 @@ To roll back the look, take `heights` and `forms` out of `cities/islamabad/bake.
 
 Shadows were missing until December 2026: the engine aimed the sun's camera at sea level, and Islamabad's ground stands about 500 m above it. `web/src/engine/sun.ts` now aims at the ground.
 
+The three landmarks and the car you drive are original models, not survey data. `web/src/live/landmark-material.ts` lights them with the city's own sun, shadows, clouds and sky, and `finishes` in `islamabad-models.ts` says what each colour is made of. Stone joints, lit rooms and floodlights are illustrative. Mirroring the city in Rawal Lake was tried in January 2027 and left out: it cost about 90 to 120 draw calls and could hardly be seen.
+
 ## Keeping the feeds alive
 
 The edge function runs on Cloudflare, not Node: `fetch` there refuses `redirect: 'error'`, which kept `/api/weather` offline until December 2026. Open-Meteo counts free requests by address, and Cloudflare's outgoing addresses are shared with other sites. A refusal pauses it for an hour and MET Norway answers instead. If both fail the page asks Open-Meteo from the visitor's own address, then reports the weather as offline.
